@@ -1,0 +1,42 @@
+# El Hareketiyle Bilgisayar Kontrolü - ayarlar
+# Bu dosyayı değiştirerek kodla oynamadan davranışı ayarlayabilirsiniz.
+
+# Tespit motoru:
+#   roboflow -> Roboflow'a yüklenen model, Roboflow Inference ile çalışır.
+#               ROBOFLOW_API_KEY ortam değişkeni gerekir; ilk açılışta model indirilir.
+#   yerel    -> models/best.pt ile çalışır, internet gerekmez.
+# Roboflow başlatılamazsa program otomatik olarak yerel modele geçer.
+motor: roboflow
+roboflow_model_id: el-hareketleri/1   # "proje-adi/versiyon" (eğitim notebook'u yazdırır)
+model: models/best.pt                 # yerel/yedek model
+kamera: 0                 # Birden fazla kamera varsa 1, 2 ... deneyin
+guven_esigi: 0.6          # Bu değerin altındaki tespitler yok sayılır (0-1)
+sabit_kare: 8             # Komut için hareketin kaç kare boyunca aynı kalması gerekir
+bekleme_saniye: 1.0       # İki komut arasında en az bu kadar saniye geçmeli
+ayna_goruntu: true        # Ekranda görüntüyü ayna gibi göster (sadece gösterim)
+
+# Hareket -> komut eşlemesi
+# Anahtarlar veri setindeki sınıf isimleriyle BİREBİR aynı olmalı.
+# Komut türleri:
+#   tus: "right"                  -> tek tuş (pyautogui tuş isimleri)
+#   kisayol: ["alt", "tab"]       -> tuş kombinasyonu
+#   ozel: ekran_goruntusu         -> ekran görüntüsü alıp ekran_goruntuleri/ klasörüne kaydeder
+aksiyonlar:
+  like:
+    tus: volumeup
+    aciklama: Sesi aç
+  dislike:
+    tus: volumedown
+    aciklama: Sesi kıs
+  palm:
+    tus: playpause
+    aciklama: Oynat / durdur
+  one:
+    tus: left
+    aciklama: Önceki slayt
+  two_up:
+    tus: right
+    aciklama: Sonraki slayt
+  fist:
+    ozel: ekran_goruntusu
+    aciklama: Ekran görüntüsü al

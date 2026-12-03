@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pt
+kendi_veri/
+ekran_goruntuleri/
+runs/
+*.zip
+venv/
+.idea/
