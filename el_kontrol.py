@@ -1,31 +1,35 @@
 """
-El Hareketiyle Bilgisayar Kontrolü
+El Hareketiyle Bilgisayar Kontrolü - canlı demo
 
-Web kamerasından gelen görüntüde el hareketini tespit eder ve config.yaml'daki
-eşlemeye göre klavye komutu gönderir. Tespit motoru config.yaml'dan seçilir:
-  motor: roboflow  -> Roboflow'a yüklenen model, Roboflow Inference ile
-  motor: yerel     -> models/best.pt, ultralytics ile (internet gerekmez)
+Web kamerasındaki el hareketini tespit eder ve config.yaml'daki moda göre bilgisayarı kontrol eder.
 
 Çalıştırma:
-    python el_kontrol.py              # normal mod
-    python el_kontrol.py --kuru       # tuşlara basmaz, sadece ekrana yazar (test için)
-    python el_kontrol.py --motor yerel   # internet yoksa best.pt ile çalıştır
+    python el_kontrol.py                 # normal mod
+    python el_kontrol.py --kuru          # hiçbir şeye basmaz, sadece ekrana yazar (test için)
+    python el_kontrol.py --motor yerel   # internet yoksa best.pt ile
+    python el_kontrol.py --mod medya     # belirli bir modla başla
 
 Pencere açıkken tuşlar:
+    m  sonraki mod          p  duraklat / devam
+    s  kareyi aktif öğrenme için kaydet (model yanlış yaptığında)
+    h  ısı haritasını aç / kapa (modelin nereye baktığı)
     q  çıkış
-    p  kontrolü duraklat / devam ettir
 """
 import argparse
+import dataclasses
 import time
-from collections import deque
 from pathlib import Path
 
 import cv2
 import yaml
 
+from arayuz import Arayuz
 from dedektor import dedektor_olustur
+from dogruluk import AktifOgrenme, filtrele
+from kontrol import Eylemci, Kontrolcu
 
 PROJE = Path(__file__).resolve().parent
+PENCERE = "El ile Kontrol"
 
 
 def ayarlari_oku(yol: Path) -> dict:
@@ -33,112 +37,44 @@ def ayarlari_oku(yol: Path) -> dict:
         return yaml.safe_load(f)
 
 
-class Kontrolcu:
-    """Tespit edilen hareketi sabitlik ve bekleme kontrolünden geçirip komuta çevirir."""
-
-    def __init__(self, aksiyonlar: dict, sabit_kare: int, bekleme: float, kuru: bool):
-        self.aksiyonlar = aksiyonlar
-        self.son_kareler = deque(maxlen=sabit_kare)
-        self.bekleme = bekleme
-        self.kuru = kuru
-        self.son_aksiyon_zamani = 0.0
-        self.son_mesaj = ""
-        if not kuru:
-            import pyautogui  # yalnızca gerçek modda yükle
-            pyautogui.FAILSAFE = True  # fareyi ekranın sol üst köşesine götürmek acil durdurur
-            self.pyautogui = pyautogui
-
-    def ilerleme(self, sinif) -> float:
-        """Mevcut hareketin komuta ne kadar yaklaştığı (0-1)."""
-        if sinif is None or sinif not in self.aksiyonlar:
-            return 0.0
-        return self.son_kareler.count(sinif) / self.son_kareler.maxlen
-
-    def guncelle(self, sinif, simdi=None):
-        """Her karede çağrılır. Komut çalıştırılırsa sınıf adını döndürür."""
-        simdi = time.time() if simdi is None else simdi
-        self.son_kareler.append(sinif)
-        if sinif not in self.aksiyonlar:
-            return None
-        sabit = self.son_kareler.count(sinif) == self.son_kareler.maxlen
-        if not sabit or simdi - self.son_aksiyon_zamani < self.bekleme:
-            return None
-        self.calistir(sinif)
-        self.son_aksiyon_zamani = simdi
-        self.son_kareler.clear()
-        return sinif
-
-    def calistir(self, sinif):
-        aksiyon = self.aksiyonlar[sinif]
-        aciklama = aksiyon.get("aciklama", sinif)
-        self.son_mesaj = f"{sinif} -> {aciklama}"
-        print(("[KURU] " if self.kuru else "") + self.son_mesaj)
-        if self.kuru:
-            return
-        if "tus" in aksiyon:
-            self.pyautogui.press(aksiyon["tus"])
-        elif "kisayol" in aksiyon:
-            self.pyautogui.hotkey(*aksiyon["kisayol"])
-        elif aksiyon.get("ozel") == "ekran_goruntusu":
-            klasor = PROJE / "ekran_goruntuleri"
-            klasor.mkdir(exist_ok=True)
-            self.pyautogui.screenshot(str(klasor / f"ekran_{int(time.time())}.png"))
-
-
-def en_guvenli_tespit(tespitler):
-    """Karedeki en yüksek güvenli tespiti (sınıf, güven) olarak döndürür."""
-    if not tespitler:
-        return None, 0.0
-    en_iyi = max(tespitler, key=lambda t: t.guven)
-    return en_iyi.sinif, en_iyi.guven
-
-
-def kutulari_ciz(goruntu, tespitler):
-    for t in tespitler:
-        cv2.rectangle(goruntu, (t.x1, t.y1), (t.x2, t.y2), (0, 220, 0), 2)
-        cv2.putText(goruntu, f"{t.sinif} {t.guven:.2f}", (t.x1, max(20, t.y1 - 8)),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 220, 0), 2)
-    return goruntu
-
-
-def arayuz_ciz(goruntu, sinif, guven, ilerleme, kontrolcu, duraklatildi, fps, motor_adi):
-    h, w = goruntu.shape[:2]
-    cv2.rectangle(goruntu, (0, 0), (w, 70), (30, 30, 30), -1)
-    durum = "DURAKLATILDI (p)" if duraklatildi else ("KURU MOD" if kontrolcu.kuru else "AKTIF")
-    renk = (0, 165, 255) if duraklatildi or kontrolcu.kuru else (0, 200, 0)
-    cv2.putText(goruntu, f"Hareket: {sinif or '-'} ({guven:.2f})", (10, 25),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-    cv2.putText(goruntu, f"{durum}   FPS: {fps:.0f}   {motor_adi}", (10, 55),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.6, renk, 2)
-    # sabitlik çubuğu: dolunca komut çalışır
-    cv2.rectangle(goruntu, (w - 210, 15), (w - 10, 35), (100, 100, 100), 1)
-    cv2.rectangle(goruntu, (w - 210, 15), (w - 210 + int(200 * ilerleme), 35), (0, 200, 0), -1)
-    if kontrolcu.son_mesaj:
-        cv2.putText(goruntu, f"Son komut: {kontrolcu.son_mesaj}", (10, h - 15),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
-    return goruntu
+def aynala(tespitler, genislik):
+    """Kutuları yatay aynalanmış görüntüye göre çevirir (yazılar ters çıkmasın diye)."""
+    return [dataclasses.replace(t, x1=genislik - t.x2, x2=genislik - t.x1) for t in tespitler]
 
 
 def main():
     ap = argparse.ArgumentParser(description="El hareketiyle bilgisayar kontrolü")
     ap.add_argument("--config", default=str(PROJE / "config.yaml"))
-    ap.add_argument("--kuru", action="store_true", help="Tuşlara basma, sadece yazdır")
+    ap.add_argument("--kuru", action="store_true", help="Hiçbir şeye basma, sadece yazdır")
     ap.add_argument("--motor", choices=["roboflow", "yerel"], help="config.yaml'daki motoru geçersiz kılar")
+    ap.add_argument("--mod", help="Başlangıç modu (sunum, fare, medya, sistem)")
     args = ap.parse_args()
 
     ayar = ayarlari_oku(Path(args.config))
     if args.motor:
         ayar["motor"] = args.motor
-    dedektor = dedektor_olustur(ayar, PROJE)
+    if args.mod:
+        ayar["baslangic_modu"] = args.mod
+
+    aktif = AktifOgrenme(ayar, PROJE)
+    # Model, aktif öğrenme için komut eşiğinden daha düşük güvenli tespitleri de döndürsün
+    alt = min(float(ayar["guven_esigi"]), aktif.alt_esik if aktif.acik else 1.0,
+              *[float(v) for v in (ayar.get("sinif_esikleri") or {}).values()])
+    dedektor = dedektor_olustur(ayar, PROJE, esik=alt)
     print(f"Tespit motoru: {dedektor.ad}")
 
     if dedektor.isimler:
-        bilinmeyen = [s for s in ayar["aksiyonlar"] if s not in dedektor.isimler]
+        tum = set(ayar.get("genel", {}) or {})
+        for m in ayar["modlar"].values():
+            tum |= set((m.get("aksiyonlar") or {}))
+        bilinmeyen = sorted(s for s in tum if s not in dedektor.isimler)
         if bilinmeyen:
             print(f"UYARI: config.yaml'daki şu hareketler modelde yok: {bilinmeyen}")
-            print(f"Modeldeki sınıflar: {dedektor.isimler}")
 
-    kontrolcu = Kontrolcu(ayar["aksiyonlar"], ayar["sabit_kare"], ayar["bekleme_saniye"], args.kuru)
+    eylemci = Eylemci(args.kuru, PROJE)
+    kontrolcu = Kontrolcu(ayar, eylemci)
+    arayuz = Arayuz()
+    isi_haritasi, isi_acik = None, False
 
     # Windows'ta CAP_DSHOW kamerayı çok daha hızlı açar
     kamera = cv2.VideoCapture(ayar["kamera"], cv2.CAP_DSHOW)
@@ -146,38 +82,82 @@ def main():
         kamera = cv2.VideoCapture(ayar["kamera"])
     if not kamera.isOpened():
         raise SystemExit("Kamera açılamadı. config.yaml'daki 'kamera' değerini değiştirmeyi deneyin.")
+    cv2.namedWindow(PENCERE, cv2.WINDOW_NORMAL)
 
-    duraklatildi, fps, onceki = False, 0.0, time.time()
-    print("Başladı. Çıkmak için q, duraklatmak için p.")
+    fps, onceki, aktif_son = 0.0, time.time(), -1e9
+    ayna = bool(ayar.get("ayna_goruntu", True))
+    print("Başladı. Tuşlar: m mod, p duraklat, s kaydet, h ısı haritası, q çıkış.")
     while True:
         ok, kare = kamera.read()
         if not ok:
             break
-
-        tespitler = dedektor.tespit(kare)
-        sinif, guven = en_guvenli_tespit(tespitler)
-        if not duraklatildi:
-            kontrolcu.guncelle(sinif)
-
-        goruntu = kutulari_ciz(kare.copy(), tespitler)
-        if ayar.get("ayna_goruntu", True):
-            goruntu = cv2.flip(goruntu, 1)  # model ham görüntüyü görür, sadece gösterim aynalanır
-
+        h, w = kare.shape[:2]
         simdi = time.time()
+
+        ham = dedektor.tespit(kare)
+        gecerli = filtrele(ham, ayar, w, h)
+        en_iyi = max(gecerli, key=lambda t: t.guven) if gecerli else None
+        kontrolcu.guncelle(en_iyi, (w, h), simdi)
+        if aktif.kontrol_et(kare, ham, simdi):
+            aktif_son = simdi
+
+        # Ekrana çizim: model ham görüntüyü görür, gösterim aynalanır
+        gosterim = kare.copy()
+        if isi_acik and isi_haritasi is not None:
+            isi, _ = isi_haritasi.uret(kare)
+            gosterim = isi_haritasi.bindir(gosterim, isi)
+        if ayna:
+            gosterim = cv2.flip(gosterim, 1)
+            cizilecek = aynala(gecerli, w)
+        else:
+            cizilecek = list(gecerli)
+        # Projeksiyonda okunsun diye arayüzü büyüt
+        hedef_y = int(ayar.get("arayuz_yukseklik", 720))
+        if hedef_y and hedef_y != h:
+            o = hedef_y / h
+            gosterim = cv2.resize(gosterim, (int(w * o), hedef_y))
+            cizilecek = [dataclasses.replace(t, x1=int(t.x1 * o), y1=int(t.y1 * o), x2=int(t.x2 * o), y2=int(t.y2 * o))
+                         for t in cizilecek]
+        en_iyi_ciz = cizilecek[gecerli.index(en_iyi)] if en_iyi else None
+
         fps = 0.9 * fps + 0.1 * (1.0 / max(simdi - onceki, 1e-6))
         onceki = simdi
-        arayuz_ciz(goruntu, sinif, guven, kontrolcu.ilerleme(sinif), kontrolcu, duraklatildi, fps, dedektor.ad)
-        cv2.imshow("El ile Kontrol", goruntu)
+        fare_var = any(a.get("fare") == "hareket"
+                       for a in (kontrolcu.mod_ayar.get("aksiyonlar") or {}).values())
+        tuval = arayuz.ciz(gosterim, cizilecek, kontrolcu, {
+            "fps": fps, "motor": dedektor.ad, "kuru": args.kuru, "ayna": ayna,
+            "aktif_sayac": aktif.sayac, "aktif_son": aktif_son, "isi_acik": isi_acik,
+            "fare_var": fare_var, "en_iyi": en_iyi_ciz,
+        })
+        cv2.imshow(PENCERE, tuval)
 
         tus = cv2.waitKey(1) & 0xFF
         if tus == ord("q"):
             break
-        if tus == ord("p"):
-            duraklatildi = not duraklatildi
-            kontrolcu.son_kareler.clear()
+        elif tus == ord("p"):
+            kontrolcu.duraklat_degistir()
+        elif tus == ord("m"):
+            kontrolcu.mod_degistir()
+        elif tus == ord("s"):
+            aktif.kaydet(kare, "manuel")
+            aktif_son = time.time()
+            print(f"Kare kaydedildi ({aktif.sayac})")
+        elif tus == ord("h"):
+            if isi_haritasi is None:
+                model_yolu = PROJE / ayar["model"]
+                if not model_yolu.exists():
+                    print("Isı haritası için models/best.pt gerekli.")
+                    continue
+                print("Isı haritası yükleniyor...")
+                from isi_haritasi import IsiHaritasi
+                isi_haritasi = IsiHaritasi(model_yolu)
+            isi_acik = not isi_acik
 
     kamera.release()
     cv2.destroyAllWindows()
+    if aktif.sayac:
+        print(f"\nAktif öğrenme: {aktif.sayac} kare -> {aktif.klasor}")
+        print("Roboflow'a yüklemek için: python roboflow_yukle.py --on_etiket")
 
 
 if __name__ == "__main__":

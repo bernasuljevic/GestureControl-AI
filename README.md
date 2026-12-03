@@ -1,142 +1,144 @@
-# El Hareketiyle Bilgisayar Kontrolü
+# GestureControl-AI: El Hareketiyle Bilgisayar Kontrolü
 
 Görüntü İşleme dersi projesi: **Roboflow ile uçtan uca özel veri seti ve model geliştirme**.
 
-Web kamerası el hareketlerini YOLO11 ile tespit eder, tanınan hareket klavye komutuna çevrilir
-(slayt ilerletme, ses açma/kısma, oynat/durdur, ekran görüntüsü).
+Web kamerası el hareketlerini YOLO11 ile tespit eder; tanınan hareketle bilgisayar kontrol edilir.
+Aynı 6 hareket 4 farklı modda farklı işler yapar (sunum, fare, medya, sistem). El sağa/sola savrulunca
+kaydırma, yukarı/aşağı gidince ses ve sayfa kontrolü yapılır. Model emin olamadığı kareleri kendisi toplar
+(aktif öğrenme), bunlar Roboflow'a yüklenip model yeniden eğitilir.
 
 ## Roboflow projenin neresinde?
 
 | Konudaki araç | Projede |
 |---|---|
-| Roboflow Annotate | HaGRID verisi ve kendi fotoğraflarımız tek projede birleşir, kendi fotoğraflarımız burada etiketlenir |
-| Roboflow veri artırma | Versiyon oluştururken parlaklık, bulanıklık, döndürme, gürültü |
+| Roboflow Annotate | HaGRID verisi ve kendi fotoğraflarımız tek projede birleşir; kendi fotoğraflarımız burada etiketlenir |
+| Roboflow veri artırma | Versiyon oluştururken döndürme, parlaklık, pozlama, bulanıklık, gürültü |
 | YOLOv8/v11 | Veri Roboflow'dan Colab'a çekilir, YOLO11 eğitilir, model Roboflow'a geri yüklenir |
 | Roboflow Inference | Canlı demo modeli Roboflow Inference ile çalıştırır (`motor: roboflow`) |
+| Aktif öğrenme döngüsü | Belirsiz kareler `roboflow_yukle.py` ile model tahminleriyle birlikte Roboflow'a geri gönderilir |
 
-| Hareket | Komut |
-|---|---|
-| 👍 like | Sesi aç |
-| 👎 dislike | Sesi kıs |
-| ✋ palm | Oynat / durdur |
-| ☝️ one | Önceki slayt |
-| ✌️ two_up | Sonraki slayt |
-| ✊ fist | Ekran görüntüsü |
+## Modlar ve hareketler
+
+👍 **Başparmak yukarı**'yı yarım saniye tutunca (veya klavyeden `m`) sonraki moda geçilir.
+
+| Hareket | SUNUM | FARE | MEDYA | SİSTEM |
+|---|---|---|---|---|
+| ✋ Avuç (sabit) | Sonraki slayt | Sağ tık | Oynat / durdur | Masaüstünü göster |
+| ✋ Avuç → kaydır | Sonraki slayt | Sonraki sekme | 5 sn ileri | Pencere değiştir |
+| ✋ Avuç ← kaydır | Önceki slayt | Önceki sekme | 5 sn geri | Görev görünümü |
+| 👎 Başparmak aşağı | Önceki slayt | Geri git | Önceki parça | Ekran görüntüsü |
+| ☝️ İşaret parmağı | İşaretçiyi gezdir | Fareyi gezdir | Ses (el ↑↓) | Fareyi gezdir |
+| ✌️ İki parmak | Lazer işaretçi | Sayfa kaydır (el ↑↓) | Sonraki parça | Terminal aç |
+| ✊ Yumruk | Ekranı karart | Sol tık | Sesi kapat | Sol tık |
+
+Hepsi `config.yaml`'dan değiştirilebilir.
 
 ## Proje yapısı
 
 ```
-el-hareketi-kontrol/
-├── el_kontrol.py              # canlı demo: kamera -> model -> klavye komutu
+GestureControl-AI/
+├── el_kontrol.py              # canlı demo
+├── kontrol.py                 # kontrol motoru: modlar, kaydırma, sürekli kontrol, fare
+├── arayuz.py                  # canlı arayüz: mod rozeti, yan panel, iz, animasyonlar
 ├── dedektor.py                # tespit motorları: Roboflow Inference / yerel best.pt
+├── dogruluk.py                # sınıf eşikleri, kutu filtresi, aktif öğrenme kaydı
+├── isi_haritasi.py            # EigenCAM: modelin nereye baktığı (canlı 'h' + rapor için toplu)
+├── roboflow_yukle.py          # görüntüleri (ön etiketli) Roboflow'a yükleme
+├── gercek_test.py             # yönlendirmeli gerçek dünya testi (kişi / ışık / mesafe)
+├── analiz.py                  # gerçek dünya testi tabloları ve grafikleri
+├── benchmark.py               # hız ölçümü: Roboflow Inference vs yerel model
 ├── foto_cek.py                # kendi veri setimiz için kamerayla fotoğraf çekme
-├── config.yaml                # hareket-komut eşlemesi ve ayarlar
-├── requirements.txt
-├── models/                    # yedek model: Colab'da eğitilen best.pt
-├── kendi_veri/                # foto_cek.py çıktıları (Roboflow'a yüklenecek)
-├── scripts/hagrid_to_yolo.py  # HaGRID -> YOLO dönüştürücü
+├── config.yaml                # tüm ayarlar ve hareket-komut eşlemesi
+├── models/best.pt             # yerel/yedek model
+├── kendi_veri/                # foto_cek.py çıktıları
+├── aktif_ogrenme/             # modelin emin olamadığı kareler
+├── sonuclar/                  # eğitim, test, ısı haritası, benchmark çıktıları
+├── scripts/hagrid_to_yolo.py
 └── notebooks/
-    ├── 01_hagrid_hazirla.ipynb  # HaGRID alt kümesini indir, dönüştür, zip'le
-    └── 02_egitim.ipynb          # Roboflow'dan veriyi çek, YOLO11 eğit, Roboflow'a yükle
+    ├── 01_hagrid_hazirla.ipynb  # HaGRID alt kümesi -> Roboflow
+    ├── 02_egitim.ipynb          # YOLO11 eğitimi -> Roboflow'a yükleme
+    └── 03_deneyler.ipynb        # karşılaştırma deneyleri (Drive'a kaydeder)
 ```
 
-## Yol haritası
+## Kurulum (Windows)
 
-### 1. Kurulum (Windows)
-
-```bash
-cd PycharmProjects\el-hareketi-kontrol
-python -m venv .venv
-.venv\Scripts\activate
+```powershell
+cd C:\Users\<kullanici>\PycharmProjects\GestureControl-AI
+python -m venv venv
+.\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-pip install inference          # Roboflow Inference
+setx ROBOFLOW_API_KEY "private_api_key"     # sonra terminali kapatıp açın
 ```
 
-Roboflow API anahtarını (**Settings → API Keys**) bir kere ortam değişkeni olarak kaydedin,
-sonra terminali kapatıp yeniden açın:
+Aktif öğrenme yüklemesi (`roboflow_yukle.py`) için Roboflow SDK'sı gerekir. Bu paket pencere açamayan
+OpenCV sürümünü de kurduğu için hemen ardından pencereli sürümü geri yükleyin:
 
-```bash
-setx ROBOFLOW_API_KEY "anahtariniz"
+```powershell
+pip install roboflow
+pip install --force-reinstall --no-deps opencv-python
 ```
 
-Anahtarı koda veya `config.yaml`'a yazmayın; GitHub'a yüklenirse başkaları kullanabilir.
+Anahtarı koda veya `config.yaml`'a yazmayın.
 
-### 2. Hazır veri: HaGRID
-`notebooks/01_hagrid_hazirla.ipynb` dosyasını Google Colab'da açıp **Tümünü çalıştır** deyin.
-Notebook HaGRID'in 30 bin görüntülük küçük örneğini (~1 GB) indirir ve her sınıftan 400 görüntü alır.
-Sonunda `hagrid_yolo.zip` dosyası iner.
+## Canlı demo
 
-### 3. Kendi verimiz
-Her grup üyesi kendi bilgisayarında şunu çalıştırır:
-
-```bash
-python foto_cek.py --isim berna
+```powershell
+python el_kontrol.py --kuru          # test: hiçbir şeye basmaz
+python el_kontrol.py                 # gerçek kontrol
+python el_kontrol.py --mod medya     # belirli modla başla
+python el_kontrol.py --motor yerel   # internet yoksa
 ```
 
-`1-6` ile hareketi seçin, `s` ile seri çekime başlayın, elinizi yavaşça hareket ettirin.
-Her hareketten 50-100 fotoğraf çekin; farklı ışık, arka plan, mesafe, sol ve sağ el kullanın.
-Hiçbir hareket yapmayan el fotoğrafları da (10-20 tane) eklemek yanlış tetiklenmeleri azaltır.
-Bunları Roboflow'da etiketsiz bırakın ("null" olarak işaretleyin).
+| Tuş | İşlev |
+|---|---|
+| `m` | Sonraki mod |
+| `p` | Duraklat / devam |
+| `s` | Bu kareyi aktif öğrenme için kaydet (model yanlış yaptığında) |
+| `h` | Isı haritası aç / kapa |
+| `q` | Çıkış |
 
-### 4. Roboflow
-1. Yeni **Object Detection** projesi açın.
-2. `hagrid_yolo.zip` dosyasını yükleyin; etiketler otomatik gelir.
-3. `kendi_veri/` içindeki fotoğrafları yükleyip **Annotate** ile kutu çizin.
-   Sınıf isimleri birebir: `like, dislike, palm, one, two_up, fist`.
-   Hareket yapmayan elleri etiketlemeyin.
-4. **Generate → Version**:
-   - Ön işleme: Auto-Orient, Resize 640x640.
-   - Veri artırma: parlaklık ±25%, bulanıklık 1px, döndürme ±15°, gürültü %2.
-   - **Yatay çevirme (flip) EKLEMEYİN.**
+Acil durdurma: fareyi ekranın sol üst köşesine götürün.
 
-### 5. Eğitim
-`notebooks/02_egitim.ipynb` dosyasını Colab'da açın (**T4 GPU** seçin).
-Roboflow bilgilerinizi girip çalıştırın. Notebook:
-- YOLO11n modelini eğitir.
-- Modeli Roboflow projenize yükler ve model kimliğini yazdırır (ör. `el-hareketleri/1`). Bunu `config.yaml`'daki `roboflow_model_id` alanına yazın.
-- Yedek olarak `best.pt` dosyasını indirir. Bunu `models/` klasörüne koyun.
+**Komut kuralları:** Tek seferlik komutlar için el birkaç kare boyunca aynı hareketi yapmalı ve **sabit**
+durmalı (sağdaki çubuk dolunca çalışır). Bir komut, el indirilip tekrar yapılana kadar bir kez çalışır.
+Kaydırma için avucu hızla yana savurun; elin geri dönüşü ters kaydırma sayılmaz.
 
-Notebook'ta `ultralytics==8.3.40` sabitlenmiştir, çünkü Roboflow YOLO11 ağırlıklarını yalnızca bu
-sürüm veya daha eskisiyle eğitilmişse kabul ediyor.
+## Aktif öğrenme döngüsü
 
-### 6. Canlı demo
+1. `el_kontrol.py` çalışırken model kararsız kaldığında kare `aktif_ogrenme/` klasörüne kaydedilir
+   (panelde sayaç görünür). Model yanlış yaptığında `s` ile siz de kaydedebilirsiniz.
+2. `python roboflow_yukle.py --on_etiket` → kareler, modelin tahmin ettiği kutularla birlikte Roboflow'a gider.
+3. Roboflow'da **Annotate**'te kutuları kontrol edip düzeltin, veri setine ekleyin, yeni versiyon oluşturun.
+4. `02_egitim.ipynb`'de `VERSIYON = 2` yapıp tekrar eğitin. `config.yaml`'da `roboflow_model_id: gesturecontrol-ai/2`.
 
-```bash
-python el_kontrol.py --kuru   # önce test: tuşlara basmaz, sadece ekrana yazar
-python el_kontrol.py          # gerçek kontrol (Roboflow Inference)
-python el_kontrol.py --motor yerel   # internet yoksa best.pt ile
-```
+Arkadaşların fotoğraflarını da aynı scriptle yükleyebilirsiniz:
+`python roboflow_yukle.py --klasor kendi_veri --etiket kendi --batch arkadaslar`
 
-İlk çalıştırmada Roboflow modeli indirir, bu biraz sürebilir; sonrasında model bilgisayarda çalışır.
-Roboflow başlatılamazsa (internet yok, anahtar yok vb.) program otomatik olarak `models/best.pt`'ye geçer.
-Ekranın üstünde hangi motorun çalıştığı yazar.
+## Rapor için ölçümler
 
-- `p`: duraklat / devam et.
-- `q`: çıkış.
-- Acil durdurma: fareyi ekranın sol üst köşesine götürün.
-- Ekrandaki yeşil çubuk dolduğunda komut çalışır. Hareket 8 kare boyunca sabit kalmalı ve iki komut arasında en az 1 saniye geçmeli.
+| Ne | Nasıl | Çıktı |
+|---|---|---|
+| Karşılaştırma deneyleri | `notebooks/03_deneyler.ipynb` (Colab) | Drive: `deney_sonuclari.csv`, `deney_karsilastirma.png` |
+| Gerçek dünya testi | `python gercek_test.py --kisi berna --isik aydinlik --mesafe 1m` (her koşul için) | `sonuclar/gercek_test/olcumler.csv` |
+| Gerçek dünya analizi | `python analiz.py` | `ozet.md`, `karisiklik_matrisi.png`, `kosullara_gore_basari.png` |
+| Hız | `python benchmark.py --isi` | `sonuclar/benchmark.csv` |
+| Isı haritaları | `python isi_haritasi.py` | `sonuclar/isi_haritalari/` |
+| Eğitim grafikleri | `02_egitim.ipynb` çıktısı | `sonuclar/runs/detect/el_hareketi_y11n/` |
 
-Sunum için PowerPoint'i açıp slayt gösterisini başlatın, sonra `two_up` / `one` ile ilerleyin.
+**Önerilen gerçek dünya test planı:** 4-5 kişi × {aydınlık, loş} × {1 m, 2 m}. Her oturum ~1 dakika.
 
 ## Ayarlar (`config.yaml`)
 
 | Ayar | Ne işe yarar |
 |---|---|
-| `motor` | `roboflow` (Roboflow Inference) veya `yerel` (best.pt) |
-| `roboflow_model_id` | Roboflow'daki model, `proje-adi/versiyon` |
-| `guven_esigi` | Yanlış tespitler oluyorsa artırın (0.7), hareket algılanmıyorsa azaltın (0.5) |
-| `sabit_kare` | Komut çok kolay tetikleniyorsa artırın |
-| `bekleme_saniye` | Art arda komut gidiyorsa artırın |
-| `aksiyonlar` | Hareketlere farklı tuş/kısayol atayın, ör. `kisayol: ["alt", "tab"]` |
-
-## Rapor için öneriler
-
-- **Deney 1:** Sadece HaGRID ile eğitilen model ve HaGRID + kendi verimizle eğitilen model.
-  İkisini de kendi fotoğraflarımızdan oluşan test setinde ölçün.
-- **Deney 2:** Veri artırma uygulanmış ve uygulanmamış model.
-- **Deney 3:** YOLO11n ve YOLO11s karşılaştırması (mAP ve laptopta FPS).
-- **Deney 4:** Aynı modelin Roboflow Inference ve yerel ultralytics ile FPS karşılaştırması.
-- Karışıklık matrisinde en çok karışan hareketleri yorumlayın (ör. `one` ve `two_up`).
+| `guven_esigi`, `sinif_esikleri` | Yanlış tespit varsa artırın; `one` arka planla karıştığı için daha sıkı |
+| `min_kutu_orani` | Uzaktaki küçük elleri / gürültüyü yok sayar |
+| `sabit_kare`, `hareketsiz_esik` | Komutun ne kadar kolay tetikleneceği |
+| `kaydirma` | Kaydırma mesafesi ve süresi |
+| `fare` | Fare alanı, yumuşatma, yön |
+| `aktif_ogrenme` | Belirsiz kare kaydı |
+| `modlar` | Her modun hareket-komut eşlemesi (`tus`, `kisayol`, `komut`, `fare`, `kaydir`, `surekli`, `ozel`) |
+| `arayuz_yukseklik` | Pencere boyutu |
 
 ## Veri kaynağı ve lisans
 
@@ -144,3 +146,4 @@ Sunum için PowerPoint'i açıp slayt gösterisini başlatın, sonra `two_up` / 
   [GitHub](https://github.com/hukenovs/hagrid).
 - Kullanılan örnek: [cj-mills/hagrid-sample-30k-384p](https://huggingface.co/datasets/cj-mills/hagrid-sample-30k-384p).
 - Lisans: CC BY-SA 4.0. Raporda kaynak gösterilmelidir.
+- EigenCAM: Muhammad & Yeasin, *Eigen-CAM: Class Activation Map using Principal Components*, IJCNN 2020.

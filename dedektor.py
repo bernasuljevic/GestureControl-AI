@@ -80,11 +80,12 @@ class YerelDedektor:
         return tespitler
 
 
-def dedektor_olustur(ayar: dict, proje: Path):
+def dedektor_olustur(ayar: dict, proje: Path, esik: float = None):
     """config.yaml'daki 'motor' ayarına göre dedektörü kurar.
-    Roboflow seçiliyse ama kurulamazsa (internet, anahtar vb.) yerel modele düşer."""
+    Roboflow seçiliyse ama kurulamazsa (internet, anahtar vb.) yerel modele düşer.
+    esik: modelin döndüreceği en düşük güven (aktif öğrenme için komut eşiğinden düşük olabilir)."""
     motor = ayar.get("motor", "roboflow")
-    esik = ayar["guven_esigi"]
+    esik = float(ayar["guven_esigi"] if esik is None else esik)
     yerel_yol = proje / ayar["model"]
 
     if motor == "roboflow":

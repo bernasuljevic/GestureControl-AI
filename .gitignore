@@ -1,9 +1,11 @@
+*.pt
+*.zip
+.idea/
 .venv/
 __pycache__/
-*.pt
-kendi_veri/
+aktif_ogrenme/
 ekran_goruntuleri/
+kendi_veri/
 runs/
-*.zip
+sonuclar/gercek_test/olcumler.csv.bak
 venv/
-.idea/

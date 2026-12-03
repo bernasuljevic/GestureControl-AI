@@ -1,42 +1,139 @@
 # El Hareketiyle Bilgisayar Kontrolü - ayarlar
 # Bu dosyayı değiştirerek kodla oynamadan davranışı ayarlayabilirsiniz.
 
-# Tespit motoru:
+# ---------------------------------------------------------------- Tespit motoru
 #   roboflow -> Roboflow'a yüklenen model, Roboflow Inference ile çalışır.
 #               ROBOFLOW_API_KEY ortam değişkeni gerekir; ilk açılışta model indirilir.
 #   yerel    -> models/best.pt ile çalışır, internet gerekmez.
 # Roboflow başlatılamazsa program otomatik olarak yerel modele geçer.
 motor: roboflow
-roboflow_model_id: el-hareketleri/1   # "proje-adi/versiyon" (eğitim notebook'u yazdırır)
-model: models/best.pt                 # yerel/yedek model
-kamera: 0                 # Birden fazla kamera varsa 1, 2 ... deneyin
-guven_esigi: 0.6          # Bu değerin altındaki tespitler yok sayılır (0-1)
-sabit_kare: 8             # Komut için hareketin kaç kare boyunca aynı kalması gerekir
-bekleme_saniye: 1.0       # İki komut arasında en az bu kadar saniye geçmeli
-ayna_goruntu: true        # Ekranda görüntüyü ayna gibi göster (sadece gösterim)
+roboflow_workspace: bernas-workspace-icfa0
+roboflow_proje: gesturecontrol-ai
+roboflow_model_id: gesturecontrol-ai/1   # "proje-adi/versiyon"
+model: models/best.pt                    # yerel/yedek model
+kamera: 0                                # Birden fazla kamera varsa 1, 2 ... deneyin
+ayna_goruntu: true                       # Ekranda görüntüyü ayna gibi göster (sadece gösterim)
+arayuz_yukseklik: 720                    # Pencere yüksekliği (projeksiyonda okunaklı olsun)
 
-# Hareket -> komut eşlemesi
-# Anahtarlar veri setindeki sınıf isimleriyle BİREBİR aynı olmalı.
+# ---------------------------------------------------------------- Doğruluk ayarları
+guven_esigi: 0.6          # Bu değerin altındaki tespitler komut için yok sayılır (0-1)
+sinif_esikleri:           # Bazı hareketler için daha sıkı eşik
+  one: 0.7                # "one" arka planla en çok karışan sınıf (karışıklık matrisi)
+min_kutu_orani: 0.005     # Görüntünün bu oranından küçük kutular (uzaktaki eller, gürültü) yok sayılır
+sabit_kare: 8             # Komut için hareketin kaç kare boyunca aynı kalması gerekir (varsayılan)
+hareketsiz_esik: 0.06     # Tek seferlik komutlar için el bu kadar (görüntü genişliği oranı) sabit durmalı
+bekleme_saniye: 1.0       # Aynı komut iki kez çalışmadan önce geçmesi gereken süre (varsayılan)
+# Bir komut, el indirilip hareket tekrar yapılana kadar yalnızca BİR kez çalışır.
+# Hareketi tuttukça tekrarlasın isterseniz o harekete  tekrar: true  ekleyin.
+
+# ---------------------------------------------------------------- Aktif öğrenme
+# Model emin olamadığında kareyi aktif_ogrenme/ klasörüne kaydeder.
+# Bunları roboflow_yukle.py ile Roboflow'a yükleyip etiketleyin, yeni versiyonla tekrar eğitin.
+aktif_ogrenme:
+  acik: true
+  alt_esik: 0.35          # Bu ile guven_esigi arasındaki güvenle yapılan tespitler "belirsiz" sayılır
+  aralik_saniye: 1.5      # İki otomatik kayıt arasında en az bu kadar süre
+  en_fazla: 300           # Bir oturumda en fazla bu kadar kare kaydedilir
+
+# ---------------------------------------------------------------- Fare
+fare:
+  alan: 0.6               # Kameranın ortadaki %60'lık kısmı tüm ekrana eşlenir (mavi çerçeve)
+  yumusatma: 0.35         # 0-1: küçük = daha yumuşak ama daha yavaş, büyük = daha hızlı ama titrek
+  yatay_ters: true        # İmleç elinizin tersine gidiyorsa false yapın
+  sabit_kare: 3           # Fare hareketine başlamak için gereken kare sayısı
+
+# ---------------------------------------------------------------- Kaydırma (swipe)
+kaydirma:
+  mesafe: 0.22            # El bu sürede görüntü genişliğinin bu oranı kadar yana gitmeli
+  sure: 0.6               # saniye
+  bekleme: 0.8            # İki kaydırma arası en az süre
+
+# ---------------------------------------------------------------- Komutlar
 # Komut türleri:
-#   tus: "right"                  -> tek tuş (pyautogui tuş isimleri)
-#   kisayol: ["alt", "tab"]       -> tuş kombinasyonu
-#   ozel: ekran_goruntusu         -> ekran görüntüsü alıp ekran_goruntuleri/ klasörüne kaydeder
-aksiyonlar:
-  like:
-    tus: volumeup
-    aciklama: Sesi aç
-  dislike:
-    tus: volumedown
-    aciklama: Sesi kıs
-  palm:
-    tus: playpause
-    aciklama: Oynat / durdur
-  one:
-    tus: left
-    aciklama: Önceki slayt
-  two_up:
-    tus: right
-    aciklama: Sonraki slayt
-  fist:
-    ozel: ekran_goruntusu
-    aciklama: Ekran görüntüsü al
+#   tus: right                         -> tek tuş (pyautogui tuş isimleri)
+#   kisayol: [ctrl, tab]               -> tuş kombinasyonu
+#   komut: "start powershell"          -> program / komut çalıştır
+#   fare: hareket                      -> hareket görüldükçe imleç eli takip eder
+#   fare: tikla | sag_tikla | cift_tikla
+#   kaydir: 5                          -> fare tekerleği (+ yukarı, - aşağı)
+#   surekli: {yukari: {...}, asagi: {...}, adim: 0.05}
+#                                      -> el yukarı/aşağı gittikçe her 'adim' için bir komut
+#   ozel: mod_degistir | duraklat | ekran_goruntusu
+# Her harekete ayrıca sabit_kare, bekleme_saniye, tekrar yazılabilir.
+
+# Her modda geçerli hareketler (modun kendi ayarı varsa o kullanılır)
+genel:
+  like:                     # 👍 yarım saniye tut -> sonraki mod
+    ozel: mod_degistir
+    sabit_kare: 12
+    aciklama: Mod değiştir
+
+# Modlar: 👍 ile sırayla değişir. renk: [B, G, R]
+modlar:
+  sunum:
+    ad: SUNUM
+    renk: [0, 140, 255]
+    aksiyonlar:
+      palm:    {tus: right, aciklama: Sonraki slayt}
+      dislike: {tus: left, aciklama: Önceki slayt}
+      one:     {fare: hareket, aciklama: İşaretçiyi gezdir}
+      two_up:  {kisayol: [ctrl, l], aciklama: Lazer işaretçi}
+      fist:    {tus: b, aciklama: Ekranı karart / aç}
+    kaydirma:
+      sinif: palm
+      sag: {tus: right, aciklama: Sonraki slayt}
+      sol: {tus: left, aciklama: Önceki slayt}
+
+  fare:
+    ad: FARE
+    renk: [255, 160, 0]
+    aksiyonlar:
+      one:     {fare: hareket, aciklama: Fareyi gezdir}
+      fist:    {fare: tikla, sabit_kare: 4, bekleme_saniye: 0.5, aciklama: Sol tık}
+      palm:    {fare: sag_tikla, aciklama: Sağ tık}
+      two_up:
+        surekli:
+          adim: 0.04
+          yukari: {kaydir: 3}
+          asagi: {kaydir: -3}
+        aciklama: Sayfa kaydır (el ↑↓)
+      dislike: {kisayol: [alt, left], aciklama: Geri git}
+    kaydirma:
+      sinif: palm
+      sag: {kisayol: [ctrl, tab], aciklama: Sonraki sekme}
+      sol: {kisayol: [ctrl, shift, tab], aciklama: Önceki sekme}
+
+  medya:
+    ad: MEDYA
+    renk: [200, 60, 200]
+    aksiyonlar:
+      palm:    {tus: playpause, aciklama: Oynat / durdur}
+      fist:    {tus: volumemute, aciklama: Sesi kapat / aç}
+      one:
+        surekli:
+          adim: 0.05
+          yukari: {tus: volumeup}
+          asagi: {tus: volumedown}
+        aciklama: Ses (el ↑↓)
+      two_up:  {tus: nexttrack, aciklama: Sonraki parça}
+      dislike: {tus: prevtrack, aciklama: Önceki parça}
+    kaydirma:
+      sinif: palm
+      sag: {tus: right, aciklama: 5 sn ileri}
+      sol: {tus: left, aciklama: 5 sn geri}
+
+  sistem:
+    ad: SİSTEM
+    renk: [80, 200, 80]
+    aksiyonlar:
+      one:     {fare: hareket, aciklama: Fareyi gezdir}
+      fist:    {fare: tikla, sabit_kare: 4, bekleme_saniye: 0.5, aciklama: Sol tık}
+      two_up:  {komut: "start powershell", bekleme_saniye: 3.0, aciklama: Terminal aç}
+      palm:    {kisayol: [win, d], aciklama: Masaüstünü göster}
+      dislike: {ozel: ekran_goruntusu, aciklama: Ekran görüntüsü al}
+    kaydirma:
+      sinif: palm
+      sag: {kisayol: [alt, tab], aciklama: Pencere değiştir}
+      sol: {kisayol: [win, tab], aciklama: Görev görünümü}
+
+baslangic_modu: sunum
