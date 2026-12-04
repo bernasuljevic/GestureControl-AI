@@ -23,6 +23,7 @@ min_kutu_orani: 0.005     # Görüntünün bu oranından küçük kutular (uzakt
 sabit_kare: 8             # Komut için hareketin kaç kare boyunca aynı kalması gerekir (varsayılan)
 hareketsiz_esik: 0.06     # Tek seferlik komutlar için el bu kadar (görüntü genişliği oranı) sabit durmalı
 bekleme_saniye: 1.0       # Aynı komut iki kez çalışmadan önce geçmesi gereken süre (varsayılan)
+kilit_birakma_kare: 12    # Komuttan sonra el bu kadar kare (~0.5 sn) görünmezse aynı komut tekrar çalışabilir
 # Bir komut, el indirilip hareket tekrar yapılana kadar yalnızca BİR kez çalışır.
 # Hareketi tuttukça tekrarlasın isterseniz o harekete  tekrar: true  ekleyin.
 

@@ -66,6 +66,7 @@ def oran_tablosu(kare, komut, grup):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--atla", type=float, default=0.5, help="Her kaydın ilk kaç saniyesi (geçiş) sayılmasın")
+    ap.add_argument("--haric", nargs="*", default=[], help="Analize katılmayacak oturum kimlikleri (ör. hatalı/deneme oturumu)")
     args = ap.parse_args()
 
     csv_yol = KLASOR / "olcumler.csv"
@@ -74,7 +75,11 @@ def main():
     ayar = yaml.safe_load(open(PROJE / "config.yaml", encoding="utf-8"))
     n = int(ayar.get("sabit_kare", 8))
 
-    df = pd.read_csv(csv_yol)
+    df = pd.read_csv(csv_yol, dtype={"oturum": str})
+    print("Oturumlar:")
+    for (o, k, i, m), say in df.groupby(["oturum", "kisi", "isik", "mesafe"]).size().items():
+        print(f"  {o}  {k:<10} {i:<9} {m:<4} {say} kare{'  (HARİÇ)' if o in args.haric else ''}")
+    df = df[~df["oturum"].isin(args.haric)]
     df = df[df["zaman"] >= args.atla].copy()
     df["dogru"] = df["beklenen"] == df["tahmin"]
     hareketli = df[df["beklenen"] != "yok"]

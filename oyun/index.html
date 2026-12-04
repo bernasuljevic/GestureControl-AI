@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El Arcade</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="stil.css">
+<style>
+  .sayfa { max-width: 1120px; margin: 0 auto; padding: 48px 24px 80px; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  .logo { font-family: var(--piksel); font-size: 42px; line-height: 1.2; margin: 0; letter-spacing: 2px;
+          background: linear-gradient(90deg, var(--vurgu), var(--vurgu2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+          filter: drop-shadow(0 4px 0 rgba(0,0,0,.4)); }
+  .alt-baslik { color: var(--soluk); font-size: 18px; margin: 10px 0 0; }
+  .nasil { display: flex; gap: 10px; flex-wrap: wrap; }
+  .oyunlar { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; margin: 40px 0; }
+  .oyun-kart { text-decoration: none; color: inherit; position: relative; overflow: hidden; border-radius: 22px; border: 2px solid var(--cizgi); background: var(--kart); min-height: 330px; display: flex; flex-direction: column; }
+  .oyun-kart canvas { width: 100%; height: 180px; display: block; }
+  .oyun-kart .icerik { padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .oyun-kart h2 { font-family: var(--piksel); font-size: 18px; margin: 0; line-height: 1.4; }
+  .oyun-kart p { margin: 0; color: var(--soluk); line-height: 1.5; }
+  .oyun-kart .rekor { margin-top: auto; font-family: var(--piksel); font-size: 11px; color: var(--vurgu); }
+  .bolum-baslik { font-family: var(--piksel); font-size: 14px; color: var(--soluk); margin: 46px 0 16px; }
+  .canli { display: grid; grid-template-columns: 1fr 236px; gap: 18px; align-items: start; }
+  .canli .kamera-kutusu { position: static; width: 100%; }
+  .hareketler { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .hareket { background: var(--zemin2); border: 2px solid var(--cizgi); border-radius: 16px; padding: 14px 10px; text-align: center; transition: border-color .15s, transform .15s, background .15s; }
+  .hareket .e { font-size: 34px; }
+  .hareket .a { font-weight: 800; margin-top: 6px; font-size: 14px; }
+  .hareket .s { color: var(--soluk); font-size: 12px; }
+  .hareket .c { height: 6px; background: var(--cizgi); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+  .hareket .c i { display: block; height: 100%; width: 0; background: var(--yesil); transition: width .1s; }
+  .hareket.aktif { border-color: var(--yesil); background: #18303a; transform: translateY(-3px); }
+  @media (max-width: 760px) { .canli { grid-template-columns: 1fr; } .logo { font-size: 28px; } }
+</style>
+</head>
+<body>
+<div class="sayfa">
+  <header>
+    <div>
+      <h1 class="logo">EL ARCADE</h1>
+      <p class="alt-baslik">Kameraya el hareketi yap, oyunu elinle oyna.</p>
+    </div>
+    <div class="nasil">
+      <span class="ipucu">☝️ imleci gezdir</span>
+      <span class="ipucu">✊ seç</span>
+    </div>
+  </header>
+
+  <section class="oyunlar">
+    <a class="oyun-kart secilebilir" href="balon.html">
+      <canvas id="onizleme-balon" width="640" height="240"></canvas>
+      <div class="icerik">
+        <h2>Balon Avı</h2>
+        <p>60 saniyede olabildiğince çok balon patlat. Altın balonlar çok puan, bombalar ceza!</p>
+        <div><span class="ipucu">☝️ nişan al</span><span class="ipucu">✊ patlat</span></div>
+        <div class="rekor" id="rekor-balon"></div>
+      </div>
+    </a>
+    <a class="oyun-kart secilebilir" href="macera.html">
+      <canvas id="onizleme-macera" width="640" height="240"></canvas>
+      <div class="icerik">
+        <h2>Robo'nun Macerası</h2>
+        <p>2 bölümlük platform macerası. Altınları topla, düşmanların üstüne zıpla, portala ulaş.</p>
+        <div><span class="ipucu">👈👉 elin konumu: yön</span><span class="ipucu">✋ zıpla</span><span class="ipucu">✊ dur</span></div>
+        <div class="rekor" id="rekor-macera"></div>
+      </div>
+    </a>
+    <a class="oyun-kart secilebilir" href="tenis.html">
+      <canvas id="onizleme-tenis" width="640" height="240"></canvas>
+      <div class="icerik">
+        <h2>El Tenisi</h2>
+        <p>Robo'ya karşı tenis maçı. Raketi elinle yönet, doğru anda yumruğunu sıkıp güçlü vuruş yap!</p>
+        <div><span class="ipucu">✋ raketi gezdir</span><span class="ipucu">✊ güçlü vuruş</span></div>
+        <div class="rekor" id="rekor-tenis"></div>
+      </div>
+    </a>
+  </section>
+
+  <div class="bolum-baslik">CANLI HAREKET ALGILAMA</div>
+  <div class="canli"><div class="hareketler" id="hareketler"></div><div id="kamera-yeri"></div></div>
+</div>
+
+<script src="ortak.js"></script>
+<script>
+  const el = new El();
+  new ElImleci(el);
+  new KameraKutusu(el, { kap: document.getElementById("kamera-yeri") });
+
+  // Hareket kartları: hangi hareketi gördüğünü ve güvenini canlı göster
+  const kap = document.getElementById("hareketler");
+  const gorevler = { like: "Duraklat", dislike: "—", palm: "Zıpla / servis", one: "Nişan / imleç", two_up: "—", fist: "Patlat / güçlü vuruş" };
+  for (const [k, h] of Object.entries(HAREKETLER)) {
+    kap.insertAdjacentHTML("beforeend",
+      `<div class="hareket" data-k="${k}"><div class="e">${h.emoji}</div><div class="a">${h.ad}</div><div class="s">${gorevler[k]}</div><div class="c"><i></i></div></div>`);
+  }
+  el.on("durum", (d) => {
+    const guven = {};
+    (d.kutular || []).forEach((t) => { guven[t.sinif] = Math.max(guven[t.sinif] || 0, t.guven); });
+    kap.querySelectorAll(".hareket").forEach((x) => {
+      const g = guven[x.dataset.k] || 0;
+      x.querySelector("i").style.width = `${Math.round(g * 100)}%`;
+      x.classList.toggle("aktif", d.el && d.el.sinif === x.dataset.k);
+    });
+  });
+
+  const rb = Bellek.oku("rekor-balon"), rm = Bellek.oku("rekor-macera");
+  if (rb) document.getElementById("rekor-balon").textContent = `REKOR: ${rb}`;
+  if (rm) document.getElementById("rekor-macera").textContent = `REKOR: ${rm}`;
+  const rt = Bellek.oku("rekor-tenis");
+  if (rt) document.getElementById("rekor-tenis").textContent = `GALİBİYET: ${rt}`;
+
+  // Kart önizleme animasyonları
+  function balonOnizleme(c) {
+    const g = c.getContext("2d"), B = [];
+    for (let i = 0; i < 9; i++) B.push({ x: Math.random() * 640, y: 240 + Math.random() * 240, r: 18 + Math.random() * 20, h: Math.random() * 360, v: 0.6 + Math.random() });
+    (function ciz() {
+      const grd = g.createLinearGradient(0, 0, 0, 240); grd.addColorStop(0, "#3a6ad8"); grd.addColorStop(1, "#8fd3ff");
+      g.fillStyle = grd; g.fillRect(0, 0, 640, 240);
+      for (const b of B) {
+        b.y -= b.v; if (b.y < -60) { b.y = 280; b.x = Math.random() * 640; }
+        g.strokeStyle = "rgba(255,255,255,.6)"; g.beginPath(); g.moveTo(b.x, b.y + b.r); g.lineTo(b.x + 4, b.y + b.r + 30); g.stroke();
+        g.fillStyle = `hsl(${b.h},80%,60%)`; g.beginPath(); g.ellipse(b.x, b.y, b.r * 0.85, b.r, 0, 0, 7); g.fill();
+        g.fillStyle = "rgba(255,255,255,.5)"; g.beginPath(); g.ellipse(b.x - b.r * 0.3, b.y - b.r * 0.35, b.r * 0.18, b.r * 0.28, -0.5, 0, 7); g.fill();
+      }
+      requestAnimationFrame(ciz);
+    })();
+  }
+  function maceraOnizleme(c) {
+    const g = c.getContext("2d"); let t = 0;
+    (function ciz() {
+      t += 1;
+      const grd = g.createLinearGradient(0, 0, 0, 240); grd.addColorStop(0, "#5fb7ff"); grd.addColorStop(1, "#bfe8ff");
+      g.fillStyle = grd; g.fillRect(0, 0, 640, 240);
+      g.fillStyle = "#7fd17a"; for (let i = -1; i < 5; i++) { const x = ((i * 180 - t * 0.5) % 900 + 900) % 900 - 180; g.beginPath(); g.arc(x, 220, 110, Math.PI, 0); g.fill(); }
+      for (let i = 0; i < 20; i++) { const x = ((i * 40 - t * 1.5) % 800 + 800) % 800 - 40; g.fillStyle = "#8b5a2b"; g.fillRect(x, 200, 40, 40); g.fillStyle = "#5ec95a"; g.fillRect(x, 200, 40, 9); }
+      const y = 160 - Math.abs(Math.sin(t / 22)) * 60;
+      robotCiz(g, 300, y, 1, t);
+      for (let i = 0; i < 4; i++) { const x = ((i * 160 - t * 1.5 + 100) % 640 + 640) % 640; g.fillStyle = "#ffd84a"; g.beginPath(); g.ellipse(x, 120 + Math.sin((t + i * 20) / 10) * 4, 8 * Math.abs(Math.cos(t / 15)) + 2, 10, 0, 0, 7); g.fill(); }
+      requestAnimationFrame(ciz);
+    })();
+  }
+  function robotCiz(g, x, y, yon, t) {
+    g.fillStyle = "#e9eefc"; g.strokeStyle = "#2a2f5a"; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(x - 16, y - 2, 32, 26, 7); g.fill(); g.stroke();
+    g.beginPath(); g.roundRect(x - 18, y - 30, 36, 28, 9); g.fill(); g.stroke();
+    g.fillStyle = "#2a2f5a"; g.fillRect(x - 10 + yon * 3, y - 21, 6, 8); g.fillRect(x + 4 + yon * 3, y - 21, 6, 8);
+    g.strokeStyle = "#2a2f5a"; g.beginPath(); g.moveTo(x, y - 30); g.lineTo(x, y - 40); g.stroke();
+    g.fillStyle = "#ff5c8a"; g.beginPath(); g.arc(x, y - 42, 4, 0, 7); g.fill();
+    g.fillStyle = "#ffcc33"; g.fillRect(x - 8, y + 6, 16, 6);
+  }
+  function tenisOnizleme(c) {
+    const g = c.getContext("2d"); let t = 0;
+    (function ciz() {
+      t += 0.02;
+      g.fillStyle = "#1a6b4a"; g.fillRect(0, 0, 640, 240);
+      g.fillStyle = "#3a7bd5"; g.beginPath(); g.moveTo(140, 225); g.lineTo(500, 225); g.lineTo(420, 25); g.lineTo(220, 25); g.fill();
+      g.strokeStyle = "#fff"; g.lineWidth = 3; g.stroke();
+      g.fillStyle = "rgba(255,255,255,.5)"; g.fillRect(180, 110, 280, 16);
+      const p = (Math.sin(t) + 1) / 2, x = 320 + Math.sin(t * 2.3) * 120 * (1 - p * 0.4), y = 220 - p * 190 - Math.sin(p * Math.PI) * 30;
+      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(x, 220 - p * 190, 9, 4, 0, 0, 7); g.fill();
+      g.fillStyle = "#e6ff5c"; g.beginPath(); g.arc(x, y, 9 - p * 3, 0, 7); g.fill();
+      g.fillStyle = "#59c3ff"; g.fillRect(320 + Math.sin(t * 2.3 - 0.3) * 120 - 45, 215, 90, 12);
+      g.fillStyle = "#ff5c8a"; g.fillRect(320 + Math.sin(t * 2.3 + 0.4) * 70 - 28, 22, 56, 8);
+      requestAnimationFrame(ciz);
+    })();
+  }
+  tenisOnizleme(document.getElementById("onizleme-tenis"));
+  balonOnizleme(document.getElementById("onizleme-balon"));
+  maceraOnizleme(document.getElementById("onizleme-macera"));
+</script>
+</body>
+</html>

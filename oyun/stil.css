@@ -1,0 +1,78 @@
+:root {
+  --zemin: #0d1022;
+  --zemin2: #161a36;
+  --kart: #1d2245;
+  --cizgi: #2e3566;
+  --yazi: #eef0ff;
+  --soluk: #9aa0c8;
+  --vurgu: #ffcc33;
+  --vurgu2: #ff5c8a;
+  --yesil: #4ee08a;
+  --mavi: #59c3ff;
+  --piksel: "Press Start 2P", ui-monospace, monospace;
+  --govde: "Nunito", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: radial-gradient(1200px 700px at 50% -10%, #2a2f6b 0%, var(--zemin) 60%) fixed, var(--zemin);
+  color: var(--yazi);
+  font-family: var(--govde);
+}
+a { color: inherit; }
+
+/* ---------- El imleci ---------- */
+.el-imleci {
+  position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none;
+  width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+  border: 3px solid var(--vurgu); background: rgba(255, 204, 51, 0.18);
+  box-shadow: 0 0 18px rgba(255, 204, 51, 0.6);
+  transition: opacity 0.2s;
+  opacity: 0;
+}
+.el-imleci.tik { animation: tik 0.35s ease-out; }
+@keyframes tik { 0% { box-shadow: 0 0 0 0 rgba(255, 204, 51, 0.9); } 100% { box-shadow: 0 0 0 26px rgba(255, 204, 51, 0); } }
+
+/* ---------- Kamera kutusu ---------- */
+.kamera-kutusu {
+  position: fixed; z-index: 900; width: 236px; padding: 8px;
+  background: rgba(13, 16, 34, 0.88); border: 1px solid var(--cizgi); border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px); font-size: 12px;
+}
+.kamera-kutusu.sag-alt { right: 14px; bottom: 14px; }
+.kamera-kutusu.sag-ust { right: 14px; top: 14px; }
+.kamera-kutusu img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 9px; background: #000; margin: 6px 0; }
+.kk-ust { display: flex; align-items: center; gap: 6px; color: var(--soluk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kk-nokta { width: 8px; height: 8px; border-radius: 50%; background: #e0525f; flex: none; }
+.kamera-kutusu.bagli .kk-nokta { background: var(--yesil); box-shadow: 0 0 8px var(--yesil); }
+.kk-hareket { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; }
+.kk-emoji { font-size: 22px; width: 26px; text-align: center; }
+.kk-cubuk { height: 5px; background: var(--cizgi); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+.kk-cubuk i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--mavi), var(--yesil)); transition: width 0.1s; }
+
+/* ---------- Ortak oyun üst bilgisi ---------- */
+.ust-bar {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 800; display: flex; align-items: center; gap: 22px;
+  padding: 12px 20px; font-family: var(--piksel); font-size: 13px; pointer-events: none;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+}
+.ust-bar .geri { pointer-events: auto; text-decoration: none; padding: 8px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.15); }
+.ust-bar .bosluk { flex: 1; }
+.secilebilir { cursor: pointer; transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s; }
+.secilebilir.el-uzerinde, .secilebilir:hover { transform: translateY(-4px) scale(1.02); border-color: var(--vurgu) !important; box-shadow: 0 0 0 3px rgba(255, 204, 51, 0.35), 0 16px 40px rgba(0, 0, 0, 0.45); }
+
+/* ---------- Oyun ekranı katmanı (başla / bitti) ---------- */
+.katman {
+  position: fixed; inset: 0; z-index: 700; display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 10, 24, 0.72); backdrop-filter: blur(3px);
+}
+.katman.gizli { display: none; }
+.katman .kutu { text-align: center; max-width: 560px; padding: 34px 38px; background: var(--kart); border: 2px solid var(--cizgi); border-radius: 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+.katman h1 { font-family: var(--piksel); font-size: 26px; line-height: 1.4; margin: 0 0 16px; color: var(--vurgu); }
+.katman p { color: var(--soluk); font-size: 17px; line-height: 1.6; margin: 8px 0; }
+.katman .buyuk { font-family: var(--piksel); font-size: 34px; color: var(--yazi); margin: 14px 0; }
+.dugme {
+  display: inline-block; margin-top: 18px; padding: 14px 22px; border-radius: 14px; border: 2px solid var(--vurgu);
+  background: rgba(255, 204, 51, 0.12); color: var(--yazi); font-family: var(--piksel); font-size: 13px; text-decoration: none;
+}
+.ipucu { display: inline-flex; gap: 8px; align-items: center; padding: 6px 12px; margin: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--cizgi); font-size: 15px; color: var(--yazi); }

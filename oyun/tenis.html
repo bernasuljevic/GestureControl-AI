@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El Tenisi · El Arcade</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="stil.css">
+<style>
+  body { overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #tabela { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 800; display: flex; gap: 0; font-family: var(--piksel);
+            border-radius: 14px; overflow: hidden; border: 2px solid rgba(255,255,255,.18); box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+  #tabela div { padding: 10px 16px; background: rgba(13,16,34,.85); text-align: center; min-width: 120px; }
+  #tabela .ad { font-size: 10px; color: var(--soluk); margin-bottom: 6px; }
+  #tabela .puan { font-size: 20px; }
+  #tabela .oyun { font-size: 10px; color: var(--vurgu); margin-top: 6px; }
+  #tabela .orta { min-width: 70px; background: rgba(255,204,51,.12); display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--vurgu); }
+  #guc { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 800; font-family: var(--piksel); font-size: 11px;
+         padding: 10px 16px; border-radius: 12px; background: rgba(0,0,0,.45); border: 2px solid transparent; transition: all .15s; }
+  #guc.hazir { border-color: #ff8a3d; color: #ffb27a; box-shadow: 0 0 20px rgba(255,138,61,.6); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ust-bar"><a class="geri" href="index.html">← MENÜ</a><span class="bosluk"></span></div>
+<div id="tabela">
+  <div><div class="ad">SEN</div><div class="puan" id="p-sen">0</div><div class="oyun" id="o-sen">OYUN 0</div></div>
+  <div class="orta" id="tabela-orta">VS</div>
+  <div><div class="ad">ROBO</div><div class="puan" id="p-rakip">0</div><div class="oyun" id="o-rakip">OYUN 0</div></div>
+</div>
+<div id="guc">✊ GÜÇLÜ VURUŞ: topa vurmadan hemen önce yumruğunu sık</div>
+
+<div class="katman" id="katman">
+  <div class="kutu">
+    <h1 id="k-baslik">EL TENİSİ</h1>
+    <div class="buyuk" id="k-buyuk" style="display:none"></div>
+    <p id="k-metin">✋ <b>Açık elinle</b> raketi sağa sola gezdir.<br>
+      ✊ Topa vurmadan hemen önce <b>yumruğunu sık</b>: güçlü vuruş!<br>
+      Servis için ✋ avuç göster. 3 oyunu alan maçı kazanır.</p>
+    <p><span class="ipucu">✋ avuç göster: başla</span><span class="ipucu">Fare: raket · tık/SPACE: güçlü vuruş</span></p>
+    <a class="dugme" id="k-dugme" href="#">BAŞLA</a>
+  </div>
+</div>
+
+<script src="ortak.js"></script>
+<script>
+// ---------------------------------------------------------------- Kurulum
+const c = document.getElementById("c"), g = c.getContext("2d");
+let W, H;
+function boyutla() {
+  const dpr = devicePixelRatio || 1; W = innerWidth; H = innerHeight;
+  c.width = W * dpr; c.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener("resize", boyutla); boyutla();
+
+const el = new El();
+const isaretci = new Isaretci(el, { alan: 0.55, donma: false });  // raket yumruk yaparken de eli izlesin
+new KameraKutusu(el);
+
+// ---------------------------------------------------------------- Kort (perspektif)
+// Kort koordinatları: u -1 (sol) .. +1 (sağ), v 0 (senin taraf) .. 1 (rakip taraf)
+function kort() {
+  const yAlt = H * 0.9, yUst = H * 0.3;
+  const yariAlt = Math.min(W * 0.32, H * 0.56), yariUst = yariAlt * 0.55;
+  return { yAlt, yUst, yariAlt, yariUst, cx: W / 2 };
+}
+function yansit(u, v, z = 0) {
+  const k = kort();
+  const yari = k.yariAlt + (k.yariUst - k.yariAlt) * v;
+  const olcek = yari / k.yariAlt;
+  return { x: k.cx + u * yari, y: k.yAlt + (k.yUst - k.yAlt) * v - z * 120 * olcek, olcek };
+}
+
+// ---------------------------------------------------------------- Oyun durumu
+const RAKET_YARI = 0.24, RAKIP_YARI = 0.2;
+let durum = "bekle", zaman = 0;
+let tp = { u: 0, v: 0, du: 0, dv: 0, guclu: false, iz: [] };
+let raket = { u: 0, hiz: 0, onceki: 0 }, rakip = { u: 0 };
+let puan = [0, 0], oyunlar = [0, 0], servisci = 0, servisZamani = 0, sonYumruk = -9;
+let yazilar = [], sarsinti = 0, ralli = 0, sonucMetni = "";
+const ISIMLER = ["SEN", "ROBO"];
+
+function puanMetni() {
+  const [a, b] = puan, P = ["0", "15", "30", "40"];
+  if (a >= 3 && b >= 3) {
+    if (a === b) return ["40", "40", "DÜZ"];
+    return a > b ? ["AV", "40", "AVANTAJ"] : ["40", "AV", "AVANTAJ"];
+  }
+  return [P[Math.min(a, 3)], P[Math.min(b, 3)], "VS"];
+}
+function tabela() {
+  const [a, b, orta] = puanMetni();
+  document.getElementById("p-sen").textContent = a;
+  document.getElementById("p-rakip").textContent = b;
+  document.getElementById("o-sen").textContent = `OYUN ${oyunlar[0]}`;
+  document.getElementById("o-rakip").textContent = `OYUN ${oyunlar[1]}`;
+  document.getElementById("tabela-orta").textContent = orta;
+}
+
+function katman(baslik, metin, buyuk, dugme) {
+  document.getElementById("k-baslik").textContent = baslik;
+  document.getElementById("k-metin").innerHTML = metin;
+  const b = document.getElementById("k-buyuk"); b.style.display = buyuk ? "block" : "none"; b.textContent = buyuk || "";
+  document.getElementById("k-dugme").textContent = dugme;
+  document.getElementById("katman").classList.remove("gizli");
+}
+function basla() {
+  puan = [0, 0]; oyunlar = [0, 0]; servisci = 0;
+  document.getElementById("katman").classList.add("gizli");
+  servisHazirla();
+}
+function servisHazirla() {
+  durum = "servis"; servisZamani = zaman; ralli = 0;
+  tp = { u: servisci === 0 ? raket.u : rakip.u, v: servisci === 0 ? 0.02 : 0.98, du: 0, dv: 0, guclu: false, iz: [] };
+}
+function servisAt() {
+  if (durum !== "servis") return;
+  durum = "oyun";
+  const yon = servisci === 0 ? 1 : -1;
+  tp.dv = 0.72 * yon; tp.du = (Math.random() - 0.5) * 0.5 + (servisci === 0 ? raket.hiz * 0.15 : 0);
+}
+function sayiKazan(kim) {
+  durum = "sayi"; servisZamani = zaman;
+  puan[kim]++;
+  const [a, b] = puan;
+  yazi(W / 2, H * 0.5, kim === 0 ? "SAYI SENİN!" : "SAYI ROBO'NUN", kim === 0 ? "#4ee08a" : "#ff6b6b", 26);
+  if ((a >= 4 || b >= 4) && Math.abs(a - b) >= 2) {
+    oyunlar[kim]++; puan = [0, 0];
+    yazi(W / 2, H * 0.58, `OYUN ${ISIMLER[kim]}`, "#ffcc33", 22);
+    servisci = 1 - servisci;
+    if (oyunlar[kim] >= 3) {
+      durum = "bitti";
+      const kazandi = kim === 0;
+      const rekor = Bellek.oku("rekor-tenis", 0) + (kazandi ? 1 : 0);
+      if (kazandi) Bellek.yaz("rekor-tenis", rekor);
+      setTimeout(() => katman(kazandi ? "MAÇI KAZANDIN! 🏆" : "MAÇI ROBO ALDI",
+        `Skor: <b>${oyunlar[0]} - ${oyunlar[1]}</b> · Toplam galibiyet: <b>${rekor}</b><br>✋ avuç göster: rövanş`,
+        `${oyunlar[0]} - ${oyunlar[1]}`, "TEKRAR OYNA"), 900);
+    }
+  }
+  tabela();
+}
+function yazi(x, y, m, renk, boyut = 16) { yazilar.push({ x, y, m, renk, boyut, o: 1.4 }); }
+
+// ---------------------------------------------------------------- Girdi
+const yumruk = new YumrukAlgilayici(el, () => { sonYumruk = zaman; });
+el.on("hareket", (s) => {
+  if (s !== "palm") return;
+  if (durum === "bekle" || durum === "bitti") basla();
+  else if (durum === "servis" && servisci === 0) servisAt();
+});
+let fareU = null, fareZaman = -9;
+addEventListener("mousemove", (e) => {
+  const k = kort();
+  fareU = Math.max(-1.1, Math.min(1.1, (e.clientX - k.cx) / k.yariAlt)); fareZaman = zaman;
+});
+function gucluVurus() { sonYumruk = zaman; if (durum === "servis" && servisci === 0) servisAt(); }
+c.addEventListener("mousedown", gucluVurus);
+addEventListener("keydown", (e) => {
+  if (e.code !== "Space") return;
+  e.preventDefault();
+  if (durum === "bekle" || durum === "bitti") basla(); else gucluVurus();
+});
+document.getElementById("k-dugme").addEventListener("click", (e) => { e.preventDefault(); basla(); });
+
+// ---------------------------------------------------------------- Güncelleme
+function guncelle(dt) {
+  zaman += dt;
+  // Raket: el (açık ya da kapalı) ya da fare
+  let hedef = raket.u;
+  if (el.bagli && isaretci.gorunur && zaman - fareZaman > 1.5) hedef = (isaretci.x * 2 - 1) * 1.1;
+  else if (fareU !== null) hedef = fareU;
+  raket.onceki = raket.u;
+  raket.u += (hedef - raket.u) * Math.min(1, dt * 18);
+  raket.hiz = (raket.u - raket.onceki) / dt;
+  const gucHazir = zaman - sonYumruk < 0.5;
+  document.getElementById("guc").classList.toggle("hazir", gucHazir);
+
+  // Rakip yapay zekası: tp kendine gelirken tahmin edip koşar, değilse ortaya döner
+  const rakipHiz = 1.05 + oyunlar[0] * 0.12;
+  let rhedef = 0;
+  if (tp.dv > 0 && tp.v > 0.3) {
+    const kalan = (1 - tp.v) / tp.dv;
+    let tahmin = tp.u + tp.du * kalan;
+    while (tahmin > 1 || tahmin < -1) tahmin = tahmin > 1 ? 2 - tahmin : -2 - tahmin;  // kenar sekmeleri
+    rhedef = tahmin + Math.sin(zaman * 1.7) * 0.06;
+  } else if (durum === "servis" && servisci === 1) rhedef = rakip.u;
+  rakip.u += Math.max(-rakipHiz * dt, Math.min(rakipHiz * dt, rhedef - rakip.u));
+
+  if (durum === "servis") {
+    if (servisci === 0) tp.u = raket.u; else { tp.u = rakip.u; if (zaman - servisZamani > 1.2) servisAt(); }
+  } else if (durum === "sayi") {
+    if (zaman - servisZamani > 1.3) servisHazirla();
+  } else if (durum === "oyun") {
+    tp.u += tp.du * dt; tp.v += tp.dv * dt;
+    if (tp.u > 1) { tp.u = 2 - tp.u; tp.du *= -1; }
+    if (tp.u < -1) { tp.u = -2 - tp.u; tp.du *= -1; }
+    tp.iz.push({ u: tp.u, v: tp.v, z: topYuksekligi() }); if (tp.iz.length > 14) tp.iz.shift();
+
+    // Senin vuruşun
+    if (tp.dv < 0 && tp.v <= 0.03) {
+      const fark = tp.u - raket.u;
+      if (Math.abs(fark) <= RAKET_YARI + 0.04) {
+        ralli++;
+        const guclu = zaman - sonYumruk < 0.5;
+        const hiz = Math.min(1.25, 0.72 + ralli * 0.03) * (guclu ? 1.6 : 1);
+        tp.v = 0.03; tp.dv = hiz; tp.guclu = guclu;
+        tp.du = (fark / RAKET_YARI) * 0.9 + raket.hiz * 0.12;
+        if (guclu) { sonYumruk = -9; sarsinti = 0.25; yazi(W / 2, H * 0.72, "GÜÇLÜ VURUŞ!", "#ff8a3d", 22); }
+        else yazi(yansit(raket.u, 0).x, H * 0.8, "pat", "#fff", 12);
+      } else if (tp.v < -0.06) sayiKazan(1);
+    }
+    // Rakibin vuruşu
+    if (tp.dv > 0 && tp.v >= 0.97) {
+      const fark = tp.u - rakip.u;
+      const menzil = tp.guclu ? RAKIP_YARI * 0.55 : RAKIP_YARI;  // güçlü vuruşu karşılamak zor
+      if (Math.abs(fark) <= menzil) {
+        ralli++;
+        const hiz = Math.min(1.2, 0.7 + ralli * 0.03) * (Math.random() < 0.12 + oyunlar[1] * 0.04 ? 1.4 : 1);
+        tp.v = 0.97; tp.dv = -hiz; tp.guclu = hiz > 1.25;
+        tp.du = (fark / RAKIP_YARI) * 0.7 + (Math.random() - 0.5) * 0.6;
+      } else if (tp.v > 1.06) sayiKazan(0);
+    }
+  }
+  for (const y of yazilar) { y.y -= 30 * dt; y.o -= dt; }
+  yazilar = yazilar.filter((y) => y.o > 0);
+  sarsinti = Math.max(0, sarsinti - dt);
+}
+function topYuksekligi() {
+  // Vuruştan sonra yükselir, karşı yarı sahada yere seker, rakibe doğru tekrar yükselir
+  const p = tp.dv > 0 ? tp.v : 1 - tp.v;
+  const tepe = tp.guclu ? 0.45 : 0.85;
+  if (p < 0.72) return tepe * Math.sin(Math.PI * Math.max(0, p) / 0.72) + 0.12 * (1 - p / 0.72);
+  return 0.35 * Math.sin(Math.PI * Math.min(1, (p - 0.72) / 0.36));
+}
+
+// ---------------------------------------------------------------- Çizim
+function cizgi(u1, v1, u2, v2, kalin = 3) {
+  const a = yansit(u1, v1), b = yansit(u2, v2);
+  g.lineWidth = kalin; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+}
+function raketCiz(u, v, renk, guc) {
+  const p = yansit(u, v, 0.08), yari = (v < 0.5 ? RAKET_YARI : RAKIP_YARI) * kort().yariAlt * p.olcek;
+  g.save(); g.translate(p.x, p.y);
+  if (guc) { g.shadowColor = "#ff8a3d"; g.shadowBlur = 30; }
+  g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.ellipse(0, 16 * p.olcek, yari, 8 * p.olcek, 0, 0, 7); g.fill();
+  g.fillStyle = renk; g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 3 * p.olcek;
+  g.beginPath(); g.roundRect(-yari, -9 * p.olcek, yari * 2, 18 * p.olcek, 9 * p.olcek); g.fill(); g.stroke();
+  g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 1;
+  for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(i * yari / 4, -7 * p.olcek); g.lineTo(i * yari / 4, 7 * p.olcek); g.stroke(); }
+  g.restore();
+}
+function ciz() {
+  const k = kort();
+  g.save();
+  if (sarsinti > 0) g.translate((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 10);
+  // Arka plan: stadyum
+  const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, "#14183a"); grd.addColorStop(0.45, "#232a5c"); grd.addColorStop(1, "#1a6b4a");
+  g.fillStyle = grd; g.fillRect(-20, -20, W + 40, H + 40);
+  for (let i = 0; i < 60; i++) {  // seyirciler
+    const x = (i * 97) % W, y = H * 0.06 + ((i * 53) % 90);
+    g.fillStyle = `hsla(${(i * 47) % 360},60%,${45 + Math.sin(zaman * 3 + i) * 8}%,.55)`;
+    g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill();
+  }
+  // Kort zemini
+  const a = yansit(-1.25, -0.08), b = yansit(1.25, -0.08), c2 = yansit(1.25, 1.08), d = yansit(-1.25, 1.08);
+  g.fillStyle = "#2f8f5b"; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c2.x, c2.y); g.lineTo(d.x, d.y); g.fill();
+  const e = yansit(-1, 0), f = yansit(1, 0), h2 = yansit(1, 1), i2 = yansit(-1, 1);
+  g.fillStyle = "#3a7bd5"; g.beginPath(); g.moveTo(e.x, e.y); g.lineTo(f.x, f.y); g.lineTo(h2.x, h2.y); g.lineTo(i2.x, i2.y); g.fill();
+  g.strokeStyle = "#ffffff";
+  cizgi(-1, 0, 1, 0); cizgi(-1, 1, 1, 1); cizgi(-1, 0, -1, 1); cizgi(1, 0, 1, 1);
+  cizgi(-0.75, 0, -0.75, 1, 2); cizgi(0.75, 0, 0.75, 1, 2);
+  cizgi(-0.75, 0.25, 0.75, 0.25, 2); cizgi(-0.75, 0.75, 0.75, 0.75, 2); cizgi(0, 0.25, 0, 0.75, 2);
+  // Rakip raketi (arkada)
+  raketCiz(rakip.u, 1, "#ff5c8a", false);
+  // Top (fileden önce çizilecekse sırası)
+  const topCiz = () => {
+    if (durum === "bekle") return;
+    const z = durum === "servis" ? 0.25 + Math.abs(Math.sin(zaman * 4)) * 0.2 : topYuksekligi();
+    const golge = yansit(tp.u, tp.v), p = yansit(tp.u, tp.v, z);
+    g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(golge.x, golge.y, 11 * p.olcek, 5 * p.olcek, 0, 0, 7); g.fill();
+    tp.iz.forEach((t, i) => {
+      const q = yansit(t.u, t.v, t.z);
+      g.fillStyle = tp.guclu ? `rgba(255,138,61,${i / 30})` : `rgba(230,255,120,${i / 40})`;
+      g.beginPath(); g.arc(q.x, q.y, 9 * q.olcek * i / 14, 0, 7); g.fill();
+    });
+    g.fillStyle = tp.guclu ? "#ffb27a" : "#e6ff5c"; g.beginPath(); g.arc(p.x, p.y, 11 * p.olcek, 0, 7); g.fill();
+    g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 1.5; g.beginPath(); g.arc(p.x - 3 * p.olcek, p.y, 7 * p.olcek, -1.2, 1.2); g.stroke();
+  };
+  if (tp.v > 0.5) topCiz();
+  // File
+  const n1 = yansit(-1.1, 0.5), n2 = yansit(1.1, 0.5), nh = 48 * n1.olcek;
+  g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect(n1.x, n1.y - nh, n2.x - n1.x, nh);
+  g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 1;
+  for (let x = n1.x; x < n2.x; x += 10) { g.beginPath(); g.moveTo(x, n1.y - nh); g.lineTo(x, n1.y); g.stroke(); }
+  g.fillStyle = "#fff"; g.fillRect(n1.x, n1.y - nh - 4, n2.x - n1.x, 5);
+  if (tp.v <= 0.5) topCiz();
+  // Senin raketin
+  raketCiz(raket.u, 0, "#59c3ff", zaman - sonYumruk < 0.5);
+  if (durum === "servis" && servisci === 0) {
+    g.fillStyle = "#fff"; g.font = "14px 'Press Start 2P', monospace"; g.textAlign = "center";
+    g.fillText("SERVİS: ✋ avuç göster", W / 2, k.yAlt + 50);
+  }
+  // Güç halkası: yumruk sıkarken dolar
+  if (yumruk.ilerleme > 0 && durum !== "bekle") {
+    const p = yansit(raket.u, 0, 0.08);
+    g.strokeStyle = "#ff8a3d"; g.lineWidth = 5;
+    g.beginPath(); g.arc(p.x, p.y, 40, -Math.PI / 2, -Math.PI / 2 + yumruk.ilerleme * Math.PI * 2); g.stroke();
+  }
+  g.textAlign = "center";
+  for (const y of yazilar) {
+    g.globalAlpha = Math.min(1, y.o); g.font = `${y.boyut}px 'Press Start 2P', monospace`;
+    g.fillStyle = "rgba(0,0,0,.5)"; g.fillText(y.m, y.x + 2, y.y + 2); g.fillStyle = y.renk; g.fillText(y.m, y.x, y.y);
+  }
+  g.globalAlpha = 1;
+  g.restore();
+}
+
+let onceki = performance.now(), birikim = 0;
+function dongu(simdi) {
+  birikim += Math.min(0.1, (simdi - onceki) / 1000); onceki = simdi;
+  while (birikim >= 1 / 120) { guncelle(1 / 120); birikim -= 1 / 120; }
+  ciz();
+  requestAnimationFrame(dongu);
+}
+tabela();
+requestAnimationFrame(dongu);
+window.__tenis = { get durum() { return durum; }, get puan() { return puan; }, get oyunlar() { return oyunlar; }, get raket() { return raket; }, get tp() { return tp; }, get ralli() { return ralli; } };
+</script>
+</body>
+</html>

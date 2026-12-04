@@ -78,6 +78,8 @@ class Kontrolcu:
         self.varsayilan_sabit = int(ayar.get("sabit_kare", 8))
         self.varsayilan_bekleme = float(ayar.get("bekleme_saniye", 1.0))
         self.hareketsiz_esik = float(ayar.get("hareketsiz_esik", 0.06))
+        # Komut çalıştıktan sonra el bu kadar kare görünmezse kilit açılır (tespit kısa süre kaçarsa tekrar etmesin)
+        self.kilit_birakma_kare = int(ayar.get("kilit_birakma_kare", 12))
 
         fare = ayar.get("fare", {}) or {}
         self.fare_alan = float(fare.get("alan", 0.6))
@@ -94,7 +96,6 @@ class Kontrolcu:
         self.gecmis = deque(maxlen=90)   # (zaman, sinif, cx, cy) - cx, cy ham görüntüde 0-1
         self.kilit = None                # bir komut çalışınca, el bırakılana kadar aynı sınıf kilitli
         self.kilit_bos_kare = 0
-        self.kilit_birakma_kare = 5
         self.son_calisma = {}            # (mod, sınıf) -> zaman
         self.son_kaydirma = (-1e9, None)  # (zaman, yön)
         self.surekli_ref = None          # [sınıf, y]

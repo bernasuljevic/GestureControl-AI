@@ -1,0 +1,5 @@
+deney,veri,aug,model,val_mAP50,val_mAP50-95,kendi_mAP50,kendi_mAP50-95,kendi_P,kendi_R,cikarim_ms_T4,boyut_MB,egitim_dk
+E1_temel,temel,açık,yolo11n,0.993,0.855,0.995,0.667,0.953,1.0,4.043,5.47,37.5
+E2_sadece_hagrid,sadece_hagrid,açık,yolo11n,0.994,0.856,0.987,0.571,0.743,1.0,3.968,5.47,37.5
+E3_augsuz,temel,kapalı,yolo11n,0.988,0.818,0.995,0.62,0.909,1.0,3.976,5.47,30.2
+E4_yolo11s,temel,açık,yolo11s,0.994,0.87,0.979,0.714,0.942,0.983,10.423,19.177,46.3

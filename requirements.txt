@@ -6,3 +6,5 @@ pillow>=10.0
 matplotlib>=3.7
 pandas>=1.5
 inference
+fastapi
+uvicorn[standard]

@@ -38,6 +38,8 @@ Hepsi `config.yaml`'dan değiştirilebilir.
 ```
 GestureControl-AI/
 ├── el_kontrol.py              # canlı demo
+├── oyun_sunucu.py             # El Arcade: FastAPI + WebSocket oyun sunucusu
+├── oyun/                      # oyun sayfaları (menü, Balon Avı, Robo'nun Macerası)
 ├── kontrol.py                 # kontrol motoru: modlar, kaydırma, sürekli kontrol, fare
 ├── arayuz.py                  # canlı arayüz: mod rozeti, yan panel, iz, animasyonlar
 ├── dedektor.py                # tespit motorları: Roboflow Inference / yerel best.pt
@@ -102,6 +104,25 @@ Acil durdurma: fareyi ekranın sol üst köşesine götürün.
 **Komut kuralları:** Tek seferlik komutlar için el birkaç kare boyunca aynı hareketi yapmalı ve **sabit**
 durmalı (sağdaki çubuk dolunca çalışır). Bir komut, el indirilip tekrar yapılana kadar bir kez çalışır.
 Kaydırma için avucu hızla yana savurun; elin geri dönüşü ters kaydırma sayılmaz.
+
+## El Arcade: el hareketiyle oyun platformu
+
+```powershell
+python oyun_sunucu.py
+```
+
+Tarayıcı kendiliğinden `http://localhost:8000` adresini açar. Python tarafı kamerayı ve modeli çalıştırır,
+FastAPI sunucusu hareket adını, güveni ve elin konumunu **WebSocket** ile tarayıcıya anlık gönderir.
+
+| Oyun | Kontroller |
+|---|---|
+| Menü | ☝️ imleci gezdir, ✊ seç |
+| Balon Avı | ☝️ nişan al, ✊ patlat; 60 saniye, kombo, altın balon, bomba |
+| Robo'nun Macerası (2 bölüm) | Elin kameranın sağında/solunda: yürü · ✋ zıpla · ✊ dur · 👍 duraklat |
+| El Tenisi | Açık elle raketi gezdir · topa vurmadan hemen önce ✊ sık: güçlü vuruş · ✋ servis; 3 oyunu alan kazanır |
+
+Kamera yoksa oyunlar klavye/fare ile de oynanır. Oyun sırasında aktif öğrenme kareleri yine kaydedilir.
+Mimari: `kamera → YOLO (dedektor.py) → FastAPI (/ws WebSocket, /kamera.mjpg) → tarayıcı (Canvas oyunları)`.
 
 ## Aktif öğrenme döngüsü
 

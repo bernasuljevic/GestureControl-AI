@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balon Avı · El Arcade</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="stil.css">
+<style>
+  body { overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  .ust-bar .deger { color: var(--vurgu); }
+  #uyari { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 800; font-weight: 800;
+           background: rgba(0,0,0,.55); padding: 10px 16px; border-radius: 12px; display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ust-bar">
+  <a class="geri" href="index.html">← MENÜ</a>
+  <span>SKOR <span class="deger" id="skor">0</span></span>
+  <span>SÜRE <span class="deger" id="sure">60</span></span>
+  <span>KOMBO <span class="deger" id="kombo">x1</span></span>
+  <span class="bosluk"></span>
+</div>
+<div id="uyari">El görünmüyor — elini kameraya göster</div>
+
+<div class="katman" id="katman">
+  <div class="kutu">
+    <h1 id="k-baslik">BALON AVI</h1>
+    <div class="buyuk" id="k-skor" style="display:none"></div>
+    <p id="k-metin">☝️ işaret parmağınla nişan al, ✊ yumruk yaparak patlat.<br>
+      Altın balon +50 · küçük balon +25 · 💣 bomba −30<br>Art arda patlatınca kombo artar!</p>
+    <p><span class="ipucu">✋ avuç göster: başla</span><span class="ipucu">veya SPACE / tıkla</span></p>
+    <a class="dugme" id="k-dugme" href="#">BAŞLA</a>
+  </div>
+</div>
+
+<script src="ortak.js"></script>
+<script>
+const c = document.getElementById("c"), g = c.getContext("2d");
+let W, H, O;  // genişlik, yükseklik, ölçek
+function boyutla() {
+  const dpr = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight; O = Math.min(W, H) / 900;
+  c.width = W * dpr; c.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener("resize", boyutla); boyutla();
+
+const el = new El();
+const isaretci = new Isaretci(el, { alan: 0.55 });
+new KameraKutusu(el);
+
+const SURE = 60;
+let durum = "bekle", skor = 0, kalan = SURE, kombo = 1, sonPatlama = -9, sarsinti = 0;
+let balonlar = [], parcaciklar = [], yazilar = [], bulutlar = [];
+let sonUretim = 0, zaman = 0, elYokSure = 0;
+let fare = { x: W / 2, y: H / 2, son: -9 };
+for (let i = 0; i < 6; i++) bulutlar.push({ x: Math.random() * W, y: 60 + Math.random() * H * 0.5, s: 0.6 + Math.random(), v: 8 + Math.random() * 14 });
+
+const TURLER = [
+  { ad: "normal", olasilik: 0.68, puan: 10, r: [44, 60], hiz: [70, 120] },
+  { ad: "kucuk",  olasilik: 0.14, puan: 25, r: [26, 32], hiz: [120, 170] },
+  { ad: "altin",  olasilik: 0.06, puan: 50, r: [40, 48], hiz: [140, 190] },
+  { ad: "bomba",  olasilik: 0.12, puan: -30, r: [40, 48], hiz: [80, 120] },
+];
+const RENKLER = [350, 15, 45, 140, 195, 220, 275, 310];
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+function turSec() {
+  let r = Math.random();
+  for (const t of TURLER) { if ((r -= t.olasilik) <= 0) return t; }
+  return TURLER[0];
+}
+function balonUret() {
+  const t = turSec(), r = rnd(...t.r) * O;
+  balonlar.push({ t, r, x: rnd(r + 20, W - r - 20), y: H + r + 20, vy: rnd(...t.hiz) * O * (1 + zaman / SURE * 0.6),
+                  faz: Math.random() * 6, renk: RENKLER[(Math.random() * RENKLER.length) | 0] });
+}
+
+function nisan() {
+  const elVar = el.bagli && isaretci.gorunur;
+  if (elVar && fare.son < zaman - 1.5) return { x: isaretci.x * W, y: isaretci.y * H, el: true };
+  return { x: fare.x, y: fare.y, el: false };
+}
+
+function patlat(p) {
+  if (durum !== "oyun") return;
+  let en = null, enD = 1e9;
+  for (const b of balonlar) {
+    const d = Math.hypot(b.x - p.x, b.y - p.y);
+    if (d < b.r * 1.15 + 14 * O && d < enD) { en = b; enD = d; }
+  }
+  if (!en) { yazi(p.x, p.y, "ıska", "#c9d3ff"); kombo = 1; return; }
+  balonlar.splice(balonlar.indexOf(en), 1);
+  if (en.t.ad === "bomba") {
+    skor = Math.max(0, skor + en.t.puan); kombo = 1; sarsinti = 0.4;
+    yazi(en.x, en.y, `${en.t.puan}`, "#ff6b6b"); patlama(en, 40, () => `hsl(${rnd(0, 40)},90%,55%)`);
+    return;
+  }
+  kombo = zaman - sonPatlama < 1.5 ? Math.min(5, kombo + 1) : 1;
+  sonPatlama = zaman;
+  const puan = en.t.puan * kombo;
+  skor += puan;
+  yazi(en.x, en.y, `+${puan}${kombo > 1 ? `  x${kombo}` : ""}`, en.t.ad === "altin" ? "#ffd84a" : "#fff");
+  patlama(en, en.t.ad === "altin" ? 46 : 26, () => en.t.ad === "altin" ? `hsl(${rnd(40, 55)},100%,${rnd(55, 75)}%)` : `hsl(${en.renk + rnd(-15, 15)},85%,62%)`);
+}
+function patlama(b, n, renk) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.28, v = rnd(120, 420) * O;
+    parcaciklar.push({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, o: 1, s: rnd(4, 9) * O, renk: renk(), d: Math.random() * 6 });
+  }
+}
+function yazi(x, y, m, renk) { yazilar.push({ x, y, m, renk, o: 1 }); }
+
+function basla() {
+  durum = "oyun"; skor = 0; kalan = SURE; kombo = 1; zaman = 0; sonUretim = 0;
+  balonlar = []; parcaciklar = []; yazilar = [];
+  document.getElementById("katman").classList.add("gizli");
+}
+function bitir() {
+  durum = "bitti";
+  const rekor = Math.max(skor, Bellek.oku("rekor-balon", 0));
+  Bellek.yaz("rekor-balon", rekor);
+  document.getElementById("k-baslik").textContent = skor >= rekor && skor > 0 ? "YENİ REKOR!" : "SÜRE BİTTİ";
+  const s = document.getElementById("k-skor"); s.style.display = "block"; s.textContent = skor;
+  document.getElementById("k-metin").innerHTML = `Rekor: <b>${rekor}</b>`;
+  document.getElementById("k-dugme").textContent = "TEKRAR OYNA";
+  document.getElementById("katman").classList.remove("gizli");
+}
+
+const yumruk = new YumrukAlgilayici(el, () => patlat(nisan()));
+el.on("hareket", (s) => { if (s === "palm" && durum !== "oyun") basla(); });
+addEventListener("mousemove", (e) => { fare.x = e.clientX; fare.y = e.clientY; fare.son = zaman; });
+c.addEventListener("mousedown", (e) => { fare.x = e.clientX; fare.y = e.clientY; fare.son = zaman; patlat(fare); });
+addEventListener("keydown", (e) => { if (e.code === "Space" && durum !== "oyun") { e.preventDefault(); basla(); } });
+document.getElementById("k-dugme").addEventListener("click", (e) => { e.preventDefault(); basla(); });
+
+function balonCiz(b) {
+  const sx = b.x + Math.sin(zaman * 1.6 + b.faz) * 6 * O;
+  g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(sx, b.y + b.r); g.quadraticCurveTo(sx + 8 * O, b.y + b.r * 1.6, sx, b.y + b.r * 2.2); g.stroke();
+  let govde;
+  if (b.t.ad === "bomba") govde = "#26293a";
+  else if (b.t.ad === "altin") govde = "#ffcf33";
+  else govde = `hsl(${b.renk},80%,58%)`;
+  const grd = g.createRadialGradient(sx - b.r * 0.35, b.y - b.r * 0.4, b.r * 0.1, sx, b.y, b.r * 1.1);
+  grd.addColorStop(0, b.t.ad === "bomba" ? "#5a5f7a" : "rgba(255,255,255,.85)"); grd.addColorStop(0.25, govde); grd.addColorStop(1, govde);
+  g.fillStyle = grd; g.beginPath(); g.ellipse(sx, b.y, b.r * 0.86, b.r, 0, 0, 7); g.fill();
+  g.fillStyle = govde; g.beginPath(); g.moveTo(sx - 6 * O, b.y + b.r + 4 * O); g.lineTo(sx + 6 * O, b.y + b.r + 4 * O); g.lineTo(sx, b.y + b.r - 3 * O); g.fill();
+  if (b.t.ad === "bomba") {
+    g.fillStyle = "#fff"; g.font = `${Math.round(b.r * 0.9)}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("💣", sx, b.y + 2);
+  }
+  if (b.t.ad === "altin") {
+    g.fillStyle = "rgba(255,255,255,.9)";
+    for (let i = 0; i < 3; i++) { const a = zaman * 3 + i * 2.1; g.beginPath(); g.arc(sx + Math.cos(a) * b.r * 1.2, b.y + Math.sin(a) * b.r * 1.2, 3 * O, 0, 7); g.fill(); }
+  }
+}
+
+function nisangahCiz(p) {
+  const r = 26 * O, basili = yumruk.ilerleme >= 1;
+  g.save(); g.translate(p.x, p.y);
+  g.strokeStyle = basili ? "#ff5c8a" : "#fff"; g.lineWidth = 3; g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 6;
+  g.beginPath(); g.arc(0, 0, basili ? r * 0.75 : r, 0, 7); g.stroke();
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.beginPath(); g.moveTo(a * r * 0.55, b * r * 0.55); g.lineTo(a * r * 1.35, b * r * 1.35); g.stroke(); }
+  g.fillStyle = basili ? "#ff5c8a" : "#ffcc33"; g.beginPath(); g.arc(0, 0, 4, 0, 7); g.fill();
+  if (yumruk.ilerleme > 0) {  // yumruk yaptıkça dolan halka: dolunca patlar
+    g.strokeStyle = "#ff5c8a"; g.lineWidth = 5;
+    g.beginPath(); g.arc(0, 0, r + 9, -Math.PI / 2, -Math.PI / 2 + yumruk.ilerleme * Math.PI * 2); g.stroke();
+  }
+  g.restore();
+}
+
+let onceki = performance.now();
+function dongu(simdi) {
+  const dt = Math.min(0.05, (simdi - onceki) / 1000); onceki = simdi;
+  if (durum === "oyun") {
+    zaman += dt; kalan = Math.max(0, SURE - zaman);
+    if (kombo > 1 && zaman - sonPatlama > 1.5) kombo = 1;
+    const aralik = 0.75 - 0.4 * (zaman / SURE);
+    if (zaman - sonUretim > aralik) { balonUret(); sonUretim = zaman; }
+    if (kalan <= 0) bitir();
+    elYokSure = el.bagli && !isaretci.gorunur ? elYokSure + dt : 0;
+  } else { zaman += dt * 0.3; if (Math.random() < 0.02 && balonlar.length < 8) balonUret(); }
+  document.getElementById("uyari").style.display = durum === "oyun" && elYokSure > 2 && fare.son < zaman - 3 ? "block" : "none";
+
+  // Arka plan
+  const sk = sarsinti > 0 ? (sarsinti -= dt, rnd(-8, 8) * O) : 0;
+  g.save(); g.translate(sk, sk * 0.6);
+  const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, "#2d5bd1"); grd.addColorStop(0.6, "#6fb8ff"); grd.addColorStop(1, "#bfe6ff");
+  g.fillStyle = grd; g.fillRect(-20, -20, W + 40, H + 40);
+  g.fillStyle = "rgba(255,255,255,.75)";
+  for (const b of bulutlar) {
+    b.x += b.v * dt; if (b.x > W + 200) b.x = -200;
+    for (const [dx, dy, r] of [[0, 0, 40], [38, 8, 30], [-36, 10, 28], [10, -18, 30]]) { g.beginPath(); g.arc(b.x + dx * b.s, b.y + dy * b.s, r * b.s, 0, 7); g.fill(); }
+  }
+  g.fillStyle = "#58b85a"; g.beginPath(); g.ellipse(W * 0.25, H + 40, W * 0.45, 140 * O, 0, 0, 7); g.fill();
+  g.fillStyle = "#4aa84d"; g.beginPath(); g.ellipse(W * 0.8, H + 60, W * 0.45, 160 * O, 0, 0, 7); g.fill();
+
+  // Balonlar
+  for (const b of balonlar) b.y -= b.vy * dt;
+  balonlar = balonlar.filter((b) => b.y > -b.r * 3);
+  balonlar.forEach(balonCiz);
+
+  // Parçacıklar ve puan yazıları
+  for (const p of parcaciklar) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * O * dt; p.o -= dt * 1.4; p.d += dt * 8; }
+  parcaciklar = parcaciklar.filter((p) => p.o > 0);
+  for (const p of parcaciklar) { g.globalAlpha = Math.max(0, p.o); g.fillStyle = p.renk; g.save(); g.translate(p.x, p.y); g.rotate(p.d); g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore(); }
+  g.globalAlpha = 1;
+  g.textAlign = "center"; g.font = `${Math.round(22 * O + 6)}px "Press Start 2P", monospace`;
+  for (const y of yazilar) { y.y -= 60 * dt; y.o -= dt * 0.9; g.globalAlpha = Math.max(0, y.o); g.fillStyle = "rgba(0,0,0,.45)"; g.fillText(y.m, y.x + 2, y.y + 2); g.fillStyle = y.renk; g.fillText(y.m, y.x, y.y); }
+  yazilar = yazilar.filter((y) => y.o > 0); g.globalAlpha = 1;
+  g.restore();
+
+  if (durum === "oyun") nisangahCiz(nisan());
+  document.getElementById("skor").textContent = skor;
+  document.getElementById("sure").textContent = Math.ceil(kalan);
+  document.getElementById("kombo").textContent = `x${kombo}`;
+  requestAnimationFrame(dongu);
+}
+requestAnimationFrame(dongu);
+</script>
+</body>
+</html>

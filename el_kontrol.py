@@ -82,7 +82,8 @@ def main():
         kamera = cv2.VideoCapture(ayar["kamera"])
     if not kamera.isOpened():
         raise SystemExit("Kamera açılamadı. config.yaml'daki 'kamera' değerini değiştirmeyi deneyin.")
-    cv2.namedWindow(PENCERE, cv2.WINDOW_NORMAL)
+    cv2.namedWindow(PENCERE, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
+    pencere_boyutlandi = False
 
     fps, onceki, aktif_son = 0.0, time.time(), -1e9
     ayna = bool(ayar.get("ayna_goruntu", True))
@@ -130,6 +131,9 @@ def main():
             "fare_var": fare_var, "en_iyi": en_iyi_ciz,
         })
         cv2.imshow(PENCERE, tuval)
+        if not pencere_boyutlandi:  # ilk karede pencereyi tam boyuta getir (yazılar okunsun)
+            cv2.resizeWindow(PENCERE, tuval.shape[1], tuval.shape[0])
+            pencere_boyutlandi = True
 
         tus = cv2.waitKey(1) & 0xFF
         if tus == ord("q"):
