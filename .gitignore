@@ -9,3 +9,6 @@ kendi_veri/
 runs/
 sonuclar/gercek_test/olcumler.csv.bak
 venv/
+kendi_veri_v2/
+baslatici_ilerleme.json
+_gecici/

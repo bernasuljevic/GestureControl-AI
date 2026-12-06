@@ -1,0 +1,4 @@
+tarih,bilgisayar,yontem,ortalama_ms,medyan_ms,p95_ms,fps,kare
+2026-12-04T23:37:06,"AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD","Yerel (ultralytics, best.pt)",33.6,33.2,42.5,29.7,100
+2026-12-04T23:37:06,"AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",Roboflow Inference,29.5,28.9,32.6,33.9,100
+2026-12-04T23:37:06,"AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",Isı haritası (EigenCAM),148.9,147.4,160.2,6.7,30

@@ -7,6 +7,13 @@ Aynı 6 hareket 4 farklı modda farklı işler yapar (sunum, fare, medya, sistem
 kaydırma, yukarı/aşağı gidince ses ve sayfa kontrolü yapılır. Model emin olamadığı kareleri kendisi toplar
 (aktif öğrenme), bunlar Roboflow'a yüklenip model yeniden eğitilir.
 
+## Hızlı başlangıç
+
+**`BASLAT.bat` dosyasına çift tıklayın.** Açılan başlatıcıda kullanım kılavuzu (başlarken, hareketler ve modlar,
+oyunlar, testler, sorun giderme) ve tek tıkla çalıştırma butonları bulunur: Sunum Modu, El Arcade, Kuru Test,
+Rapor Ölçümleri, Gerçek Dünya Testi, Fotoğraf Çek, Roboflow'a Yükle. Alt çubuk kurulum durumunu gösterir;
+eksik paket varsa **Paketleri Kur / Onar** ile tek tıkla kurulur.
+
 ## Roboflow projenin neresinde?
 
 | Konudaki araç | Projede |

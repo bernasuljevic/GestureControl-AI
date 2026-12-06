@@ -33,9 +33,10 @@ def main():
     ap.add_argument("--isim", default="kisi", help="Çeken kişinin adı (dosya adına eklenir)")
     ap.add_argument("--kamera", type=int, default=0)
     ap.add_argument("--aralik", type=float, default=0.5, help="Seri çekimde saniye")
+    ap.add_argument("--klasor", default="kendi_veri", help="Kayıt klasörü (ör. yeni tur için kendi_veri_v2)")
     args = ap.parse_args()
 
-    cikti = PROJE / "kendi_veri"
+    cikti = PROJE / args.klasor
     for s in SINIFLAR:
         (cikti / s).mkdir(parents=True, exist_ok=True)
 
