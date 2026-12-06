@@ -1,95 +1,307 @@
-# GestureControl-AI: El Hareketiyle Bilgisayar Kontrolü
+<div align="center">
 
-Görüntü İşleme dersi projesi: **Roboflow ile uçtan uca özel veri seti ve model geliştirme**.
+<img src="docs/banner.png" alt="El Kumanda" width="100%">
 
-Web kamerası el hareketlerini YOLO11 ile tespit eder; tanınan hareketle bilgisayar kontrol edilir.
-Aynı 6 hareket 4 farklı modda farklı işler yapar (sunum, fare, medya, sistem). El sağa/sola savrulunca
-kaydırma, yukarı/aşağı gidince ses ve sayfa kontrolü yapılır. Model emin olamadığı kareleri kendisi toplar
-(aktif öğrenme), bunlar Roboflow'a yüklenip model yeniden eğitilir.
+<br>
 
-## Hızlı başlangıç
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![YOLO11](https://img.shields.io/badge/YOLO11-Ultralytics-00FFFF?style=for-the-badge&logo=yolo&logoColor=black)
+![Roboflow](https://img.shields.io/badge/Roboflow-Annotate%20·%20Train%20·%20Inference-6706CE?style=for-the-badge&logo=roboflow&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-WebSocket-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-tek%20tık-0078D6?style=for-the-badge&logo=windows&logoColor=white)
 
-**`BASLAT.bat` dosyasına çift tıklayın.** Açılan başlatıcıda kullanım kılavuzu (başlarken, hareketler ve modlar,
-oyunlar, testler, sorun giderme) ve tek tıkla çalıştırma butonları bulunur: Sunum Modu, El Arcade, Kuru Test,
-Rapor Ölçümleri, Gerçek Dünya Testi, Fotoğraf Çek, Roboflow'a Yükle. Alt çubuk kurulum durumunu gösterir;
-eksik paket varsa **Paketleri Kur / Onar** ile tek tıkla kurulur.
+### 🎮 Klavye yok, fare yok. Sadece elin var.
 
-## Roboflow projenin neresinde?
+Web kameran 6 el hareketini **YOLO11** ile tanır; slayt çevirirsin, fareyi gezdirirsin,<br>
+müziği durdurursun, hatta **tenis oynarsın**.
 
-| Konudaki araç | Projede |
-|---|---|
-| Roboflow Annotate | HaGRID verisi ve kendi fotoğraflarımız tek projede birleşir; kendi fotoğraflarımız burada etiketlenir |
-| Roboflow veri artırma | Versiyon oluştururken döndürme, parlaklık, pozlama, bulanıklık, gürültü |
-| YOLOv8/v11 | Veri Roboflow'dan Colab'a çekilir, YOLO11 eğitilir, model Roboflow'a geri yüklenir |
-| Roboflow Inference | Canlı demo modeli Roboflow Inference ile çalıştırır (`motor: roboflow`) |
-| Aktif öğrenme döngüsü | Belirsiz kareler `roboflow_yukle.py` ile model tahminleriyle birlikte Roboflow'a geri gönderilir |
+*Görüntü İşleme dersi projesi: Roboflow ile Uçtan Uca Özel Veri Seti ve Model Geliştirme*
 
-## Modlar ve hareketler
+[🚀 Oyuna Başla](#-oyuna-başla) ·
+[✋ Hareketler](#-hareket-sözlüğü) ·
+[🕹️ El Arcade](#️-el-arcade) ·
+[🏆 Skor Tablosu](#-skor-tablosu) ·
+[⭐ Görevler](#-görevler) ·
+[🧠 Nasıl Çalışır](#-nasıl-çalışır)
 
-👍 **Başparmak yukarı**'yı yarım saniye tutunca (veya klavyeden `m`) sonraki moda geçilir.
+</div>
 
-| Hareket | SUNUM | FARE | MEDYA | SİSTEM |
-|---|---|---|---|---|
-| ✋ Avuç (sabit) | Sonraki slayt | Sağ tık | Oynat / durdur | Masaüstünü göster |
-| ✋ Avuç → kaydır | Sonraki slayt | Sonraki sekme | 5 sn ileri | Pencere değiştir |
-| ✋ Avuç ← kaydır | Önceki slayt | Önceki sekme | 5 sn geri | Görev görünümü |
+---
+
+## 🚀 Oyuna Başla
+
+<table>
+<tr>
+<td align="center" width="33%">
+<h1>1️⃣</h1>
+<b>Kur</b><br>
+<sub>Projeyi indir, sanal ortamı kur<br>(ayrıntılar <b>Kontrol Paneli</b>'nde)</sub>
+</td>
+<td align="center" width="33%">
+<h1>2️⃣</h1>
+<b><code>BASLAT.bat</code>'a çift tıkla</b><br>
+<sub>El Kumanda başlatıcısı açılır</sub>
+</td>
+<td align="center" width="33%">
+<h1>3️⃣</h1>
+<b>Bir karta tıkla</b><br>
+<sub>Isınma Turu ile başla,<br>sonra El Arcade'e geç!</sub>
+</td>
+</tr>
+</table>
+
+<div align="center">
+<img src="docs/ekran/baslatici_oyna.png" alt="El Kumanda başlatıcısı" width="85%">
+<br><sub><b>El Kumanda</b>: kılavuz, tek tıkla çalıştırma, görevler ve sorun giderme tek pencerede</sub>
+</div>
+
+---
+
+## ✋ Hareket Sözlüğü
+
+Model bu 6 hareketi tanır. Her biri, seçtiğin **moda** göre farklı bir süper güç kazanır.
+
+<table>
+<tr>
+<td align="center"><img src="assets/ikonlar/like_72.png" width="56"><br><b>Like</b><br><sub>Mod değiştir</sub></td>
+<td align="center"><img src="assets/ikonlar/dislike_72.png" width="56"><br><b>Dislike</b><br><sub>Geri</sub></td>
+<td align="center"><img src="assets/ikonlar/palm_72.png" width="56"><br><b>Palm</b><br><sub>İleri / kaydır</sub></td>
+<td align="center"><img src="assets/ikonlar/one_72.png" width="56"><br><b>One</b><br><sub>İşaretçi</sub></td>
+<td align="center"><img src="assets/ikonlar/two_up_72.png" width="56"><br><b>Two up</b><br><sub>Kaydır / özel</sub></td>
+<td align="center"><img src="assets/ikonlar/fist_72.png" width="56"><br><b>Fist</b><br><sub>Tık / güçlü vuruş</sub></td>
+</tr>
+</table>
+
+### 🎛️ 4 Mod, 4 Farklı Oyun Tarzı
+
+> 👍 **Başparmağı yarım saniye tut**, sıradaki moda geç.
+
+| Hareket | 📽️ SUNUM | 🖱️ FARE | 🎵 MEDYA | 💻 SİSTEM |
+|:--|:--:|:--:|:--:|:--:|
+| ✋ Avuç (sabit) | Sonraki slayt | Sağ tık | Oynat / durdur | Masaüstü |
+| ✋ ➡️ Sağa savur | Sonraki slayt | Sonraki sekme | 5 sn ileri | Pencere değiştir |
+| ✋ ⬅️ Sola savur | Önceki slayt | Önceki sekme | 5 sn geri | Görev görünümü |
 | 👎 Başparmak aşağı | Önceki slayt | Geri git | Önceki parça | Ekran görüntüsü |
-| ☝️ İşaret parmağı | İşaretçiyi gezdir | Fareyi gezdir | Ses (el ↑↓) | Fareyi gezdir |
-| ✌️ İki parmak | Lazer işaretçi | Sayfa kaydır (el ↑↓) | Sonraki parça | Terminal aç |
+| ☝️ İşaret parmağı | İşaretçi | Fareyi gezdir | Ses ↕️ | Fareyi gezdir |
+| ✌️ İki parmak | Lazer | Sayfa kaydır ↕️ | Sonraki parça | Terminal aç |
 | ✊ Yumruk | Ekranı karart | Sol tık | Sesi kapat | Sol tık |
 
-Hepsi `config.yaml`'dan değiştirilebilir.
+<details>
+<summary><b>🔒 Neden yanlışlıkla komut çalışmıyor?</b></summary>
 
-## Proje yapısı
+<br>
 
-```
-GestureControl-AI/
-├── el_kontrol.py              # canlı demo
-├── oyun_sunucu.py             # El Arcade: FastAPI + WebSocket oyun sunucusu
-├── oyun/                      # oyun sayfaları (menü, Balon Avı, Robo'nun Macerası)
-├── kontrol.py                 # kontrol motoru: modlar, kaydırma, sürekli kontrol, fare
-├── arayuz.py                  # canlı arayüz: mod rozeti, yan panel, iz, animasyonlar
-├── dedektor.py                # tespit motorları: Roboflow Inference / yerel best.pt
-├── dogruluk.py                # sınıf eşikleri, kutu filtresi, aktif öğrenme kaydı
-├── isi_haritasi.py            # EigenCAM: modelin nereye baktığı (canlı 'h' + rapor için toplu)
-├── roboflow_yukle.py          # görüntüleri (ön etiketli) Roboflow'a yükleme
-├── gercek_test.py             # yönlendirmeli gerçek dünya testi (kişi / ışık / mesafe)
-├── analiz.py                  # gerçek dünya testi tabloları ve grafikleri
-├── benchmark.py               # hız ölçümü: Roboflow Inference vs yerel model
-├── foto_cek.py                # kendi veri setimiz için kamerayla fotoğraf çekme
-├── config.yaml                # tüm ayarlar ve hareket-komut eşlemesi
-├── models/best.pt             # yerel/yedek model
-├── kendi_veri/                # foto_cek.py çıktıları
-├── aktif_ogrenme/             # modelin emin olamadığı kareler
-├── sonuclar/                  # eğitim, test, ısı haritası, benchmark çıktıları
-├── scripts/hagrid_to_yolo.py
-└── notebooks/
-    ├── 01_hagrid_hazirla.ipynb  # HaGRID alt kümesi -> Roboflow
-    ├── 02_egitim.ipynb          # YOLO11 eğitimi -> Roboflow'a yükleme
-    └── 03_deneyler.ipynb        # karşılaştırma deneyleri (Drive'a kaydeder)
-```
+- **Sabitlik:** Komut için el birkaç kare boyunca aynı hareketi yapmalı ve sabit durmalı. Ekrandaki çubuk dolunca komut çalışır.
+- **Kilit:** Bir komut, el indirilip tekrar yapılana kadar yalnızca **bir kez** çalışır.
+- **Akıllı kaydırma:** Elin geri dönüşü ters kaydırma sayılmaz.
+- **Sınıfa özel eşik:** Arka planla en çok karışan ☝️ için daha sıkı güven eşiği (0.7) var.
+- **Acil fren:** Fareyi ekranın sol üst köşesine götürmek her şeyi durdurur.
 
-## Kurulum (Windows)
+</details>
+
+---
+
+## 🕹️ El Arcade
+
+Tarayıcıda çalışan, **sadece elinle** oynanan 3 oyun. Python kamerayı ve modeli çalıştırır, el bilgisi WebSocket ile anında oyuna akar.
+
+<div align="center">
+<img src="docs/ekran/menu.png" alt="El Arcade menüsü" width="85%">
+</div>
+
+<br>
+
+<table>
+<tr>
+<td width="33%" align="center">
+<img src="docs/ekran/balon.png" alt="Balon Avı"><br>
+<h3>🎈 Balon Avı</h3>
+<sub>☝️ nişan al · ✊ patlat<br>60 saniye, kombo, altın balon, bomba!</sub>
+</td>
+<td width="33%" align="center">
+<img src="docs/ekran/macera1.png" alt="Robo'nun Macerası"><br>
+<h3>🤖 Robo'nun Macerası</h3>
+<sub>El sağda/solda: yürü · ✋ zıpla · ✊ dur<br>2 bölüm, paralar, düşmanlar</sub>
+</td>
+<td width="33%" align="center">
+<img src="docs/ekran/tenis.png" alt="El Tenisi"><br>
+<h3>🎾 El Tenisi</h3>
+<sub>Açık elle raketi gezdir · vurmadan önce ✊ sık: <b>SMAÇ!</b><br>Robo'ya karşı 3 oyun</sub>
+</td>
+</tr>
+</table>
 
 ```powershell
-cd C:\Users\<kullanici>\PycharmProjects\GestureControl-AI
+oyun_baslat.bat        # ya da: python oyun_sunucu.py
+```
+
+> 💡 Kamera yoksa oyunlar klavye ve fareyle de oynanır. Oyun sırasında model emin olamadığı kareleri yine kaydeder.
+
+---
+
+## 🏆 Skor Tablosu
+
+<table>
+<tr>
+<td align="center" width="25%">
+<h2>🎯 0.99</h2>
+<b>mAP50</b><br><sub>doğrulama seti</sub>
+</td>
+<td align="center" width="25%">
+<h2>✅ %100</h2>
+<b>Komut başarısı</b><br><sub>gerçek dünya testi</sub>
+</td>
+<td align="center" width="25%">
+<h2>📸 %83.9</h2>
+<b>Kare doğruluğu</b><br><sub>2.341 kare, ışık + mesafe</sub>
+</td>
+<td align="center" width="25%">
+<h2>⚡ 33.9</h2>
+<b>FPS</b><br><sub>Roboflow Inference, CPU</sub>
+</td>
+</tr>
+</table>
+
+### 🥇 Hareket Liderlik Tablosu (gerçek dünya, kare doğruluğu)
+
+| Sıra | Hareket | Doğruluk | |
+|:--:|:--|--:|:--|
+| 🥇 | ✋ Palm | %95.2 | `███████████████████▌` |
+| 🥈 | 👍 Like | %94.6 | `██████████████████▉ ` |
+| 🥉 | 👎 Dislike | %93.2 | `██████████████████▋ ` |
+| 4 | ☝️ One | %84.6 | `████████████████▉   ` |
+| 5 | ✊ Fist | %73.4 | `██████████████▋     ` |
+| 6 | ✌️ Two up | %62.1 | `████████████▍       ` |
+
+> Her harekette **komut başarısı %100**: kare kare tanıma kusursuz olmasa da sabitlik kuralı sayesinde komutlar doğru çalıştı.
+
+### 🧪 Deney Arenası
+
+| Deney | Ne değişti? | Doğrulama mAP50-95 | Kendi fotoğraflarımız mAP50-95 | Hız (T4) |
+|:--|:--|:--:|:--:|:--:|
+| E1 · Temel | HaGRID + kendi veri, augmentation açık, YOLO11n | 0.855 | 0.667 | 4.0 ms |
+| E2 · Sadece HaGRID | Kendi fotoğraflarımız yok | 0.856 | 0.571 📉 | 4.0 ms |
+| E3 · Augmentation yok | Veri artırma kapalı | 0.818 📉 | 0.620 | 4.0 ms |
+| E4 · Büyük model 👑 | YOLO11s | **0.870** | **0.714** | 10.4 ms |
+
+**Ne öğrendik?** Kendi fotoğraflarımızı eklemek, modelin gerçek kullanıcıdaki başarısını **0.571 → 0.667** çıkardı. Augmentation kapatılınca her şey düştü. Büyük model biraz daha iyi ama 2.5 kat yavaş; canlı demo için küçük model seçildi.
+
+<details>
+<summary><b>📊 Grafikler</b></summary>
+
+<br>
+
+<div align="center">
+<img src="sonuclar/deneyler/deney_karsilastirma.png" width="85%"><br><br>
+<img src="sonuclar/gercek_test/kosullara_gore_basari.png" width="85%"><br><br>
+<img src="sonuclar/gercek_test/karisiklik_matrisi.png" width="60%">
+</div>
+
+</details>
+
+<details>
+<summary><b>⏱️ Hız yarışı</b></summary>
+
+<br>
+
+| Yöntem | Ortalama | FPS |
+|:--|--:|--:|
+| 🥇 Roboflow Inference | 29.5 ms | 33.9 |
+| 🥈 Yerel model (best.pt) | 33.6 ms | 29.7 |
+| 🔥 Isı haritası (EigenCAM) | 148.9 ms | 6.7 |
+
+</details>
+
+---
+
+## ⭐ Görevler
+
+Başlatıcıdaki **GÖREVLER** sekmesi seni adım adım uzman yapar. Hepsini topla! 🏅
+
+<div align="center">
+<img src="docs/ekran/baslatici_gorevler.png" alt="Görevler" width="80%">
+</div>
+
+- [ ] 🔥 **Isınma Turu:** Kameraya 6 hareketin hepsini göster
+- [ ] 🖥️ **Sunum Ustası:** Bir sunumu baştan sona elinle yönet
+- [ ] 🎈 **Balon Avcısı:** Balon Avı'nda 200 puanı geç
+- [ ] 🤖 **Robo'nun Yolu:** Robo'nun Macerası'nda 1. bölümü bitir
+- [ ] 🎾 **Tenis Şampiyonu:** El Tenisi'nde Robo'yu bir maçta yen
+- [ ] 🔬 **Bilim İnsanı:** Modeli farklı ışık ve mesafede test et
+- [ ] 🧠 **Model Eğitmeni:** Zorlandığı kareleri Roboflow'a gönder
+- [ ] 📊 **Raporcu:** Hız ölçümü ve ısı haritalarını çıkar
+
+---
+
+## 🧠 Nasıl Çalışır
+
+```mermaid
+flowchart LR
+    A["📷 Kendi fotoğraflarımız<br/>+ HaGRID"] --> B["🏷️ Roboflow<br/>Annotate"]
+    B --> C["🎨 Roboflow<br/>Augmentation"]
+    C --> D["🏋️ YOLO11 eğitimi<br/>(Colab)"]
+    D --> E["☁️ Roboflow'a<br/>deploy"]
+    E --> F["⚡ Roboflow<br/>Inference"]
+    F --> G{"🎮 Ne yapalım?"}
+    G --> H["🖥️ Bilgisayar kontrolü<br/>4 mod"]
+    G --> I["🕹️ El Arcade<br/>3 oyun"]
+    H -. "🤔 emin olamadığı kareler" .-> J["🔁 Aktif öğrenme"]
+    I -.-> J
+    J -. "yeniden etiketle" .-> B
+```
+
+| Roboflow aracı | Projede ne iş yapıyor? |
+|:--|:--|
+| 🏷️ **Annotate** | HaGRID ve kendi fotoğraflarımız tek projede birleşti, kendi fotoğraflarımız burada etiketlendi |
+| 🎨 **Augmentation** | Döndürme, parlaklık, pozlama, bulanıklık, gürültü |
+| 🏋️ **YOLOv8/v11** | Veri Colab'a çekildi, YOLO11 eğitildi, model Roboflow'a geri yüklendi |
+| ⚡ **Inference** | Canlı demo modeli Roboflow Inference ile çalıştırıyor |
+| 🔁 **Aktif öğrenme** | Belirsiz kareler, modelin tahminleriyle birlikte Roboflow'a geri gönderiliyor |
+
+**🔥 Model nereye bakıyor?** Canlı demoda `h` tuşu EigenCAM ısı haritasını açar: modelin karar verirken elin hangi bölgesine odaklandığı renkli olarak görünür.
+
+---
+
+## 🛠️ Kontrol Paneli
+
+<details>
+<summary><b>📦 Kurulum ayrıntıları</b></summary>
+
+<br>
+
+```powershell
+git clone https://github.com/bernasuljevic/GestureControl-AI.git
+cd GestureControl-AI
 python -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
 setx ROBOFLOW_API_KEY "private_api_key"     # sonra terminali kapatıp açın
 ```
 
-Aktif öğrenme yüklemesi (`roboflow_yukle.py`) için Roboflow SDK'sı gerekir. Bu paket pencere açamayan
-OpenCV sürümünü de kurduğu için hemen ardından pencereli sürümü geri yükleyin:
+> ⚠️ Roboflow'un **Private API Key**'ini kullanın (`rf_` ile başlayan publishable key 401 hatası verir). Anahtarı koda veya `config.yaml`'a yazmayın.
+
+Aktif öğrenme yüklemesi için Roboflow SDK'sı gerekir. Bu paket pencere açamayan OpenCV sürümünü kurduğu için ardından pencereli sürümü geri yükleyin:
 
 ```powershell
-pip install roboflow
-pip install --force-reinstall --no-deps opencv-python
+.\venv\Scripts\python.exe -m pip install roboflow
+.\venv\Scripts\python.exe -m pip install --force-reinstall --no-deps opencv-python
 ```
 
-Anahtarı koda veya `config.yaml`'a yazmayın.
+Bir sorun olursa başlatıcının **YARDIM** sekmesindeki onarım butonları çoğu şeyi tek tıkla düzeltir.
 
-## Canlı demo
+</details>
+
+<details>
+<summary><b>⌨️ Tek tıkla çalıştırma ve komut satırı</b></summary>
+
+<br>
+
+| Dosya | Ne yapar? |
+|:--|:--|
+| `BASLAT.bat` | El Kumanda başlatıcısı (önerilen) |
+| `sunum_baslat.bat` | Canlı kontrol, sunum modunda |
+| `oyun_baslat.bat` | El Arcade |
+| `test_kuru.bat` | Kuru test: hiçbir şeye basmaz, sadece gösterir |
+| `rapor_olcumleri.bat` | Hız ölçümü, ısı haritaları ve analiz |
 
 ```powershell
 python el_kontrol.py --kuru          # test: hiçbir şeye basmaz
@@ -99,79 +311,108 @@ python el_kontrol.py --motor yerel   # internet yoksa
 ```
 
 | Tuş | İşlev |
-|---|---|
+|:--:|:--|
 | `m` | Sonraki mod |
 | `p` | Duraklat / devam |
-| `s` | Bu kareyi aktif öğrenme için kaydet (model yanlış yaptığında) |
+| `s` | Bu kareyi aktif öğrenme için kaydet |
 | `h` | Isı haritası aç / kapa |
 | `q` | Çıkış |
 
-Acil durdurma: fareyi ekranın sol üst köşesine götürün.
+</details>
 
-**Komut kuralları:** Tek seferlik komutlar için el birkaç kare boyunca aynı hareketi yapmalı ve **sabit**
-durmalı (sağdaki çubuk dolunca çalışır). Bir komut, el indirilip tekrar yapılana kadar bir kez çalışır.
-Kaydırma için avucu hızla yana savurun; elin geri dönüşü ters kaydırma sayılmaz.
+<details>
+<summary><b>🔁 Aktif öğrenme döngüsü</b></summary>
 
-## El Arcade: el hareketiyle oyun platformu
+<br>
 
-```powershell
-python oyun_sunucu.py
-```
+1. `el_kontrol.py` çalışırken model kararsız kaldığında kare `aktif_ogrenme/` klasörüne kaydedilir. Model yanlış yaptığında `s` ile sen de kaydedebilirsin.
+2. `python roboflow_yukle.py --on_etiket`: kareler, modelin tahmin ettiği kutularla birlikte Roboflow'a gider.
+3. Roboflow'da **Annotate**'te kutuları kontrol et, veri setine ekle, yeni versiyon oluştur.
+4. `02_egitim.ipynb`'de `VERSIYON = 2` yapıp tekrar eğit. `config.yaml`'da `roboflow_model_id: gesturecontrol-ai/2`.
 
-Tarayıcı kendiliğinden `http://localhost:8000` adresini açar. Python tarafı kamerayı ve modeli çalıştırır,
-FastAPI sunucusu hareket adını, güveni ve elin konumunu **WebSocket** ile tarayıcıya anlık gönderir.
-
-| Oyun | Kontroller |
-|---|---|
-| Menü | ☝️ imleci gezdir, ✊ seç |
-| Balon Avı | ☝️ nişan al, ✊ patlat; 60 saniye, kombo, altın balon, bomba |
-| Robo'nun Macerası (2 bölüm) | Elin kameranın sağında/solunda: yürü · ✋ zıpla · ✊ dur · 👍 duraklat |
-| El Tenisi | Açık elle raketi gezdir · topa vurmadan hemen önce ✊ sık: güçlü vuruş · ✋ servis; 3 oyunu alan kazanır |
-
-Kamera yoksa oyunlar klavye/fare ile de oynanır. Oyun sırasında aktif öğrenme kareleri yine kaydedilir.
-Mimari: `kamera → YOLO (dedektor.py) → FastAPI (/ws WebSocket, /kamera.mjpg) → tarayıcı (Canvas oyunları)`.
-
-## Aktif öğrenme döngüsü
-
-1. `el_kontrol.py` çalışırken model kararsız kaldığında kare `aktif_ogrenme/` klasörüne kaydedilir
-   (panelde sayaç görünür). Model yanlış yaptığında `s` ile siz de kaydedebilirsiniz.
-2. `python roboflow_yukle.py --on_etiket` → kareler, modelin tahmin ettiği kutularla birlikte Roboflow'a gider.
-3. Roboflow'da **Annotate**'te kutuları kontrol edip düzeltin, veri setine ekleyin, yeni versiyon oluşturun.
-4. `02_egitim.ipynb`'de `VERSIYON = 2` yapıp tekrar eğitin. `config.yaml`'da `roboflow_model_id: gesturecontrol-ai/2`.
-
-Arkadaşların fotoğraflarını da aynı scriptle yükleyebilirsiniz:
+Arkadaşların fotoğraflarını da aynı scriptle yükleyebilirsin:
 `python roboflow_yukle.py --klasor kendi_veri --etiket kendi --batch arkadaslar`
 
-## Rapor için ölçümler
+</details>
+
+<details>
+<summary><b>📏 Rapor için ölçümler</b></summary>
+
+<br>
 
 | Ne | Nasıl | Çıktı |
-|---|---|---|
-| Karşılaştırma deneyleri | `notebooks/03_deneyler.ipynb` (Colab) | Drive: `deney_sonuclari.csv`, `deney_karsilastirma.png` |
-| Gerçek dünya testi | `python gercek_test.py --kisi berna --isik aydinlik --mesafe 1m` (her koşul için) | `sonuclar/gercek_test/olcumler.csv` |
+|:--|:--|:--|
+| Karşılaştırma deneyleri | `notebooks/03_deneyler.ipynb` (Colab) | `sonuclar/deneyler/` |
+| Gerçek dünya testi | `python gercek_test.py --kisi berna --isik aydinlik --mesafe 1m` | `sonuclar/gercek_test/olcumler.csv` |
 | Gerçek dünya analizi | `python analiz.py` | `ozet.md`, `karisiklik_matrisi.png`, `kosullara_gore_basari.png` |
 | Hız | `python benchmark.py --isi` | `sonuclar/benchmark.csv` |
 | Isı haritaları | `python isi_haritasi.py` | `sonuclar/isi_haritalari/` |
-| Eğitim grafikleri | `02_egitim.ipynb` çıktısı | `sonuclar/runs/detect/el_hareketi_y11n/` |
 
-**Önerilen gerçek dünya test planı:** 4-5 kişi × {aydınlık, loş} × {1 m, 2 m}. Her oturum ~1 dakika.
+Önerilen test planı: 4-5 kişi × {aydınlık, loş} × {1 m, 2 m}, her oturum yaklaşık 1 dakika.
 
-## Ayarlar (`config.yaml`)
+</details>
 
-| Ayar | Ne işe yarar |
-|---|---|
+<details>
+<summary><b>⚙️ Ayarlar (<code>config.yaml</code>)</b></summary>
+
+<br>
+
+| Ayar | Ne işe yarar? |
+|:--|:--|
 | `guven_esigi`, `sinif_esikleri` | Yanlış tespit varsa artırın; `one` arka planla karıştığı için daha sıkı |
-| `min_kutu_orani` | Uzaktaki küçük elleri / gürültüyü yok sayar |
+| `min_kutu_orani` | Uzaktaki küçük elleri ve gürültüyü yok sayar |
 | `sabit_kare`, `hareketsiz_esik` | Komutun ne kadar kolay tetikleneceği |
 | `kaydirma` | Kaydırma mesafesi ve süresi |
 | `fare` | Fare alanı, yumuşatma, yön |
 | `aktif_ogrenme` | Belirsiz kare kaydı |
-| `modlar` | Her modun hareket-komut eşlemesi (`tus`, `kisayol`, `komut`, `fare`, `kaydir`, `surekli`, `ozel`) |
+| `modlar` | Her modun hareket-komut eşlemesi |
 | `arayuz_yukseklik` | Pencere boyutu |
 
-## Veri kaynağı ve lisans
+</details>
 
-- HaGRID: Kapitanov ve ark., *HaGRID – HAnd Gesture Recognition Image Dataset*, WACV 2024.
-  [GitHub](https://github.com/hukenovs/hagrid).
-- Kullanılan örnek: [cj-mills/hagrid-sample-30k-384p](https://huggingface.co/datasets/cj-mills/hagrid-sample-30k-384p).
-- Lisans: CC BY-SA 4.0. Raporda kaynak gösterilmelidir.
-- EigenCAM: Muhammad & Yeasin, *Eigen-CAM: Class Activation Map using Principal Components*, IJCNN 2020.
+<details>
+<summary><b>🗂️ Proje yapısı</b></summary>
+
+<br>
+
+```
+GestureControl-AI/
+├── BASLAT.bat / baslatici.pyw  # 🎮 El Kumanda başlatıcısı
+├── *.bat                       # tek tıkla çalıştırma kısayolları
+├── el_kontrol.py               # canlı kontrol
+├── oyun_sunucu.py              # El Arcade: FastAPI + WebSocket sunucusu
+├── oyun/                       # menü, Balon Avı, Robo'nun Macerası, El Tenisi
+├── kontrol.py                  # modlar, kaydırma, sürekli kontrol, fare
+├── arayuz.py                   # canlı arayüz
+├── dedektor.py                 # Roboflow Inference / yerel model
+├── dogruluk.py                 # sınıf eşikleri, aktif öğrenme kaydı
+├── isi_haritasi.py             # EigenCAM ısı haritası
+├── roboflow_yukle.py           # Roboflow'a (ön etiketli) yükleme
+├── gercek_test.py / analiz.py  # gerçek dünya testi ve analizi
+├── benchmark.py                # hız ölçümü
+├── foto_cek.py                 # veri seti için fotoğraf çekme
+├── config.yaml                 # tüm ayarlar
+├── assets/ikonlar/             # başlatıcı simgeleri
+├── docs/                       # README görselleri
+├── sonuclar/                   # deney, test, benchmark çıktıları
+├── scripts/hagrid_to_yolo.py
+└── notebooks/                  # 01 HaGRID hazırlama · 02 eğitim · 03 deneyler
+```
+
+</details>
+
+---
+
+## 📚 Kaynaklar
+
+- **HaGRID:** Kapitanov ve ark., *HaGRID: HAnd Gesture Recognition Image Dataset*, WACV 2024. [GitHub](https://github.com/hukenovs/hagrid) · kullanılan örnek: [cj-mills/hagrid-sample-30k-384p](https://huggingface.co/datasets/cj-mills/hagrid-sample-30k-384p) (CC BY-SA 4.0)
+- **EigenCAM:** Muhammad & Yeasin, *Eigen-CAM: Class Activation Map using Principal Components*, IJCNN 2020
+- **Simgeler:** [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) (Apache 2.0)
+
+<div align="center">
+
+<br>
+
+**Elini kaldır, oyunu başlat.** ✋🎮
+
+</div>
