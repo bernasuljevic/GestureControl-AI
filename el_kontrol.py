@@ -8,6 +8,7 @@ Web kamerasındaki el hareketini tespit eder ve config.yaml'daki moda göre bilg
     python el_kontrol.py --kuru          # hiçbir şeye basmaz, sadece ekrana yazar (test için)
     python el_kontrol.py --motor yerel   # internet yoksa best.pt ile
     python el_kontrol.py --mod medya     # belirli bir modla başla
+    python el_kontrol.py --mod sunum --balon   # sunum: köşede küçük canlı kamera balonu
 
 Pencere açıkken tuşlar:
     m  sonraki mod          p  duraklat / devam
@@ -48,6 +49,8 @@ def main():
     ap.add_argument("--kuru", action="store_true", help="Hiçbir şeye basma, sadece yazdır")
     ap.add_argument("--motor", choices=["roboflow", "yerel"], help="config.yaml'daki motoru geçersiz kılar")
     ap.add_argument("--mod", help="Başlangıç modu (sunum, fare, medya, sistem)")
+    ap.add_argument("--balon", action="store_true",
+                    help="Büyük pencere yerine sunumun köşesinde küçük, hep üstte kamera balonu göster")
     args = ap.parse_args()
 
     ayar = ayarlari_oku(Path(args.config))
@@ -82,8 +85,14 @@ def main():
         kamera = cv2.VideoCapture(ayar["kamera"])
     if not kamera.isOpened():
         raise SystemExit("Kamera açılamadı. config.yaml'daki 'kamera' değerini değiştirmeyi deneyin.")
-    cv2.namedWindow(PENCERE, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
-    pencere_boyutlandi = False
+    balon = None
+    if args.balon:
+        from kamera_balonu import KameraBalonu
+        balon = KameraBalonu()
+        print("Kamera balonu açıldı: sürükle = taşı, çift tık = büyüt, sağ tık = menü. "
+              "Şimdi sunumu tam ekran başlatın (F5).")
+    else:
+        cv2.namedWindow(PENCERE, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
 
     fps, onceki, aktif_son = 0.0, time.time(), -1e9
     ayna = bool(ayar.get("ayna_goruntu", True))
@@ -112,30 +121,15 @@ def main():
             cizilecek = aynala(gecerli, w)
         else:
             cizilecek = list(gecerli)
-        # Projeksiyonda okunsun diye arayüzü büyüt
-        hedef_y = int(ayar.get("arayuz_yukseklik", 720))
-        if hedef_y and hedef_y != h:
-            o = hedef_y / h
-            gosterim = cv2.resize(gosterim, (int(w * o), hedef_y))
-            cizilecek = [dataclasses.replace(t, x1=int(t.x1 * o), y1=int(t.y1 * o), x2=int(t.x2 * o), y2=int(t.y2 * o))
-                         for t in cizilecek]
-        en_iyi_ciz = cizilecek[gecerli.index(en_iyi)] if en_iyi else None
-
         fps = 0.9 * fps + 0.1 * (1.0 / max(simdi - onceki, 1e-6))
         onceki = simdi
-        fare_var = any(a.get("fare") == "hareket"
-                       for a in (kontrolcu.mod_ayar.get("aksiyonlar") or {}).values())
-        tuval = arayuz.ciz(gosterim, cizilecek, kontrolcu, {
-            "fps": fps, "motor": dedektor.ad, "kuru": args.kuru, "ayna": ayna,
-            "aktif_sayac": aktif.sayac, "aktif_son": aktif_son, "isi_acik": isi_acik,
-            "fare_var": fare_var, "en_iyi": en_iyi_ciz,
-        })
-        cv2.imshow(PENCERE, tuval)
-        if not pencere_boyutlandi:  # ilk karede pencereyi tam boyuta getir (yazılar okunsun)
-            cv2.resizeWindow(PENCERE, tuval.shape[1], tuval.shape[0])
-            pencere_boyutlandi = True
-
-        tus = cv2.waitKey(1) & 0xFF
+        if balon is not None:
+            en_iyi_ayna = cizilecek[gecerli.index(en_iyi)] if en_iyi else None
+            balon.goster(gosterim, cizilecek, en_iyi_ayna, kontrolcu, {"isi_acik": isi_acik, "fps": fps})
+            tus = balon.tus()
+        else:
+            tus = _pencere_ciz(arayuz, ayar, gosterim, cizilecek, gecerli, en_iyi, kontrolcu, args,
+                               dedektor, aktif, aktif_son, isi_acik, ayna, fps, h, w)
         if tus == ord("q"):
             break
         elif tus == ord("p"):
@@ -158,10 +152,39 @@ def main():
             isi_acik = not isi_acik
 
     kamera.release()
-    cv2.destroyAllWindows()
-    if aktif.sayac:
-        print(f"\nAktif öğrenme: {aktif.sayac} kare -> {aktif.klasor}")
-        print("Roboflow'a yüklemek için: python roboflow_yukle.py --on_etiket")
+    if balon is not None:
+        balon.kapat()
+    else:
+        cv2.destroyAllWindows()
+
+
+_boyutlandi = False
+
+
+def _pencere_ciz(arayuz, ayar, gosterim, cizilecek, gecerli, en_iyi, kontrolcu, args, dedektor, aktif, aktif_son,
+                 isi_acik, ayna, fps, h, w):
+    """Büyük pencere (normal mod): arayüzü çizer, gösterir ve basılan tuşu döndürür."""
+    global _boyutlandi
+    # Projeksiyonda okunsun diye arayüzü büyüt
+    hedef_y = int(ayar.get("arayuz_yukseklik", 720))
+    if hedef_y and hedef_y != h:
+        o = hedef_y / h
+        gosterim = cv2.resize(gosterim, (int(w * o), hedef_y))
+        cizilecek = [dataclasses.replace(t, x1=int(t.x1 * o), y1=int(t.y1 * o), x2=int(t.x2 * o), y2=int(t.y2 * o))
+                     for t in cizilecek]
+    en_iyi_ciz = cizilecek[gecerli.index(en_iyi)] if en_iyi else None
+    fare_var = any(a.get("fare") == "hareket"
+                   for a in (kontrolcu.mod_ayar.get("aksiyonlar") or {}).values())
+    tuval = arayuz.ciz(gosterim, cizilecek, kontrolcu, {
+        "fps": fps, "motor": dedektor.ad, "kuru": args.kuru, "ayna": ayna,
+        "aktif_sayac": aktif.sayac, "aktif_son": aktif_son, "isi_acik": isi_acik,
+        "fare_var": fare_var, "en_iyi": en_iyi_ciz,
+    })
+    cv2.imshow(PENCERE, tuval)
+    if not _boyutlandi:  # ilk karede pencereyi tam boyuta getir (yazılar okunsun)
+        cv2.resizeWindow(PENCERE, tuval.shape[1], tuval.shape[0])
+        _boyutlandi = True
+    return cv2.waitKey(1) & 0xFF
 
 
 if __name__ == "__main__":

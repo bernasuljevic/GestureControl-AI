@@ -19,7 +19,9 @@ if errorlevel 1 (
 )
 echo.
 echo  SUNUM MODU - slaytlari elinle yonet
-echo  Avuc: ileri   Basparmak asagi: geri   m: mod   p: duraklat   q: cikis
+echo  Avuc: ileri   Basparmak asagi: geri
+echo  Sag ustte kucuk kamera balonu acilir: surukle = tasi, cift tik = buyut, sag tik = menu (cikis)
+echo  Simdi PowerPoint sunumunu acip F5 ile tam ekran baslatin.
 echo.
-"%PY%" el_kontrol.py --mod sunum
+"%PY%" el_kontrol.py --mod sunum --balon
 if errorlevel 1 pause
